@@ -1,0 +1,195 @@
+<view class="page">
+  <view class="hero-card">
+    <view class="ink-wash ink-wash-left"></view>
+    <view class="hero-theme-frame hero-theme-frame-left">
+      <image class="hero-theme-art" src="../../assets/four-nobles-theme.jpg" mode="aspectFill"></image>
+    </view>
+    <text class="hero-theme-note">习惯养成</text>
+    <view class="eyebrow">CHECK-IN PLAN</view>
+    <view class="hero-copy">
+      <text class="hero-title">把坚持拆成一次又一次</text>
+      <text class="hero-subtitle">绳锯木断，水滴石穿</text>
+    </view>
+    <view class="hero-meta">
+      <text class="hero-meta-value">{{plans.length}}</text>
+      <text class="hero-meta-label">个计划</text>
+    </view>
+  </view>
+
+  <view class="panel">
+    <view class="ink-divider"></view>
+    <view class="panel-header">
+      <view>
+        <text class="panel-title">打卡计划</text>
+        <text class="panel-tip">点击添加时再展开表单，平时保持页面简洁。</text>
+      </view>
+      <text class="panel-index">03</text>
+    </view>
+
+    <view class="action-row">
+      <button class="submit-button action-button" bindtap="toggleCreateForm">
+        <block wx:if="{{showCreateForm}}">收起表单</block>
+        <block wx:else>添加打卡计划</block>
+      </button>
+    </view>
+
+    <view wx:if="{{showCreateForm}}">
+      <view class="field">
+        <text class="field-label">打卡任务</text>
+        <input
+          class="text-input"
+          placeholder="例如：背 30 个单词"
+          value="{{form.title}}"
+          maxlength="40"
+          bindinput="handleTitleInput"
+        />
+      </view>
+
+      <view class="field">
+        <text class="field-label">打卡时间</text>
+        <picker mode="time" value="{{form.time}}" bindchange="handleTimeChange">
+          <view class="picker-input picker-filled">{{form.time}}</view>
+        </picker>
+      </view>
+
+      <view class="field">
+        <text class="field-label">打卡日</text>
+        <view class="weekday-grid">
+          <block wx:for="{{weekdayOptions}}" wx:key="value">
+            <view
+              class="weekday-pill {{item.selected ? 'weekday-pill-active' : ''}}"
+              data-value="{{item.value}}"
+              bindtap="toggleWeekday"
+            >
+              {{item.label}}
+            </view>
+          </block>
+        </view>
+        <text class="field-tip">可以只选工作日，也可以任选几天。</text>
+      </view>
+
+      <view class="field">
+        <view class="switch-row">
+          <text class="field-label field-label-inline">设置目标次数</text>
+          <switch color="#232323" checked="{{form.targetEnabled}}" bindchange="handleTargetSwitch" />
+        </view>
+        <input
+          wx:if="{{form.targetEnabled}}"
+          class="text-input"
+          type="number"
+          placeholder="例如：30 次"
+          value="{{form.targetCount}}"
+          bindinput="handleTargetCountInput"
+        />
+      </view>
+
+      <view class="field">
+        <text class="field-label">每天最多打卡次数</text>
+        <input
+          class="text-input"
+          type="number"
+          placeholder="例如：1 次"
+          value="{{form.dailyMax}}"
+          bindinput="handleDailyMaxInput"
+        />
+        <text class="field-tip">达到上限后，当天不能继续打卡。</text>
+      </view>
+
+      <button class="submit-button" bindtap="handleAddPlan">
+        <block wx:if="{{editingPlanId}}">保存修改</block>
+        <block wx:else>创建打卡计划</block>
+      </button>
+    </view>
+  </view>
+
+  <view class="panel">
+    <view class="ink-divider"></view>
+    <view class="panel-header">
+      <view>
+        <text class="panel-title">计划列表</text>
+        <text class="panel-tip">{{plans.length}} 个打卡计划</text>
+      </view>
+      <text class="panel-index">04</text>
+    </view>
+
+    <view wx:if="{{plans.length === 0}}" class="empty-state">
+      <text class="empty-title">还没有打卡计划</text>
+      <text class="empty-subtitle">先给自己定一个可以持续的小目标吧。</text>
+    </view>
+
+    <view wx:else class="task-list">
+      <block wx:for="{{plans}}" wx:key="id">
+        <view class="ink-ball-card">
+          <view class="ink-ball-card-dot"></view>
+          <view class="ink-ball-card-wash"></view>
+          <view class="ink-ball-inner" data-id="{{item.id}}" bindtap="togglePlanDetail">
+            <view class="ink-drop ink-drop-level-{{item.inkLevel}}">
+              <view class="ink-drop-core"></view>
+            </view>
+            <text class="ink-ball-title">{{item.title}}</text>
+            <text class="ink-ball-progress">{{item.todayDoneText}}</text>
+            <text class="ink-ball-progress">{{item.progressText}}</text>
+
+            <view class="ink-ball-detail" wx:if="{{expandedPlanId === item.id}}">
+              <view class="ink-ball-divider"></view>
+              <view class="ink-ball-detail-grid">
+                <view class="ink-ball-detail-item">
+                  <text class="ink-ball-detail-label">时间</text>
+                  <text class="ink-ball-detail-value">{{item.time}}</text>
+                </view>
+                <view class="ink-ball-detail-item">
+                  <text class="ink-ball-detail-label">频率</text>
+                  <text class="ink-ball-detail-value">{{item.displayWeekdays}}</text>
+                </view>
+                <view class="ink-ball-detail-item">
+                  <text class="ink-ball-detail-label">状态</text>
+                  <text class="ink-ball-detail-value">{{item.scheduleStateText}}</text>
+                </view>
+                <view class="ink-ball-detail-item">
+                  <text class="ink-ball-detail-label">进度</text>
+                  <text class="ink-ball-detail-value">第 {{item.nextCount}} 次 · {{item.goalText}}</text>
+                </view>
+                <view class="ink-ball-detail-item">
+                  <text class="ink-ball-detail-label">今日</text>
+                  <text class="ink-ball-detail-value">{{item.todayCount}} / {{item.dailyMax}}</text>
+                </view>
+                <view class="ink-ball-detail-item">
+                  <text class="ink-ball-detail-label">最近</text>
+                  <text class="ink-ball-detail-value">{{item.lastCheckInAt || '暂无记录'}}</text>
+                </view>
+              </view>
+            </view>
+
+            <button class="checkin-button ink-ball-button" data-id="{{item.id}}" bindtap="handleCheckIn" disabled="{{!item.canCheckIn}}">
+              <block wx:if="{{item.canCheckIn}}">打卡一次</block>
+              <block wx:elif="{{item.scheduledToday}}">已达上限</block>
+              <block wx:else>非计划日</block>
+            </button>
+
+            <view class="ink-ball-actions">
+              <text class="ink-ball-toggle" wx:if="{{expandedPlanId === item.id}}">收起详情</text>
+              <text class="ink-ball-toggle" wx:else>查看详情</text>
+              <text class="ink-ball-edit" data-id="{{item.id}}" bindtap="handleEditPlan">修改</text>
+              <text class="task-delete ink-ball-delete" data-id="{{item.id}}" bindtap="handleDeletePlan">删除</text>
+            </view>
+          </view>
+        </view>
+      </block>
+    </view>
+  </view>
+
+  <view class="bottom-dock">
+    <view class="bottom-option bottom-option-todo" bindtap="goToTodoPage">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">待办</text>
+    </view>
+    <view class="bottom-option bottom-option-active bottom-option-checkin">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">打卡</text>
+    </view>
+    <view class="bottom-option bottom-option-settings" bindtap="goToSettingsPage">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">设置</text>
+    </view>
+  </view>
+</view>

@@ -1,0 +1,219 @@
+<view class="page">
+  <view class="paper-hero">
+    <image class="hero-bamboo hero-bamboo-top" src="../../assets/four-nobles-theme.jpg" mode="aspectFill"></image>
+    <text class="hero-kicker">ACCOUNT · PROFILE</text>
+    <text class="hero-title">个人资料页</text>
+    <text class="hero-subtitle">简洁、素雅、留白，把日常与资料轻轻写进一页纸里。</text>
+  </view>
+
+  <view class="profile-paper">
+    <image class="paper-bamboo paper-bamboo-top" src="../../assets/four-nobles-theme.jpg" mode="aspectFill"></image>
+    <image class="paper-bamboo paper-bamboo-side" src="../../assets/four-nobles-theme.jpg" mode="aspectFill"></image>
+    <view class="paper-seal"></view>
+
+    <view class="profile-center">
+      <view class="avatar-orbit">
+        <view class="avatar-orbit-ring"></view>
+        <image wx:if="{{userDraft.avatarUrl}}" class="account-avatar" src="{{userDraft.avatarUrl}}" mode="aspectFill"></image>
+        <view wx:else class="account-avatar account-avatar-placeholder">
+          {{profileInitialText}}
+        </view>
+      </view>
+      <button class="avatar-button" open-type="chooseAvatar" bindchooseavatar="handleChooseAvatar">更换头像</button>
+      <text class="profile-name">{{profileDisplayName}}</text>
+      <text class="profile-signature">{{profileSubtitleText}}</text>
+      <view class="profile-badge">
+        <text class="profile-badge-text">{{profileBadgeText}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{cloudError}}" class="cloud-hint">
+      <text class="cloud-hint-text">{{cloudError}}</text>
+    </view>
+
+    <view class="profile-stats">
+      <block wx:for="{{accountMetrics}}" wx:key="label">
+        <view class="profile-stat {{index < accountMetrics.length - 1 ? 'profile-stat-split' : ''}}">
+          <text class="profile-stat-value">{{item.value}}</text>
+          <text class="profile-stat-label">{{item.label}}</text>
+        </view>
+      </block>
+    </view>
+
+    <view class="account-editor">
+      <view class="field">
+        <text class="field-label">昵称</text>
+        <input
+          class="text-input"
+          type="nickname"
+          maxlength="24"
+          placeholder="给自己起一个带点诗意的名字"
+          value="{{userDraft.nickname}}"
+          bindinput="handleNicknameInput"
+        />
+      </view>
+
+      <view class="field">
+        <text class="field-label">个人简介</text>
+        <textarea
+          class="bio-input"
+          maxlength="80"
+          auto-height
+          placeholder="简单介绍一下你自己，或者写下你的使用目标"
+          value="{{userDraft.bio}}"
+          bindinput="handleBioInput"
+        ></textarea>
+      </view>
+    </view>
+
+    <view class="profile-list">
+      <view class="profile-list-item" bindtap="toggleAccountActions">
+        <view class="profile-list-main">
+          <text class="profile-list-title">资料操作</text>
+          <text class="profile-list-desc">
+            {{showAccountActions ? '收起重新登录与保存资料' : (userProfile.isLoggedIn ? '默认收起，需要时再展开' : '登录后可同步保存你的资料与足迹')}}
+          </text>
+        </view>
+        <text class="profile-list-side">{{showAccountActions ? '收起' : '展开'}}</text>
+      </view>
+
+      <view wx:if="{{showAccountActions}}" class="account-actions">
+        <button class="mini-action-button mini-secondary-button" loading="{{loginLoading}}" bindtap="handleLogin">
+          {{userProfile.isLoggedIn ? '重新登录' : '微信登录'}}
+        </button>
+        <button class="mini-action-button mini-primary-button" loading="{{profileSaving}}" bindtap="saveUserProfile">保存资料</button>
+      </view>
+
+      <view class="profile-list-item profile-list-item-static">
+        <view class="profile-list-main">
+          <text class="profile-list-title">最近登录</text>
+          <text class="profile-list-desc">{{userProfile.lastLoginAtText || '尚未留下登录记录'}}</text>
+        </view>
+        <text class="profile-list-side profile-list-side-quiet">云端</text>
+      </view>
+
+      <view class="profile-list-item profile-list-item-static">
+        <view class="profile-list-main">
+          <text class="profile-list-title">加入时间</text>
+          <text class="profile-list-desc">{{userProfile.createdAtText || '等待初次登录'}}</text>
+        </view>
+        <text class="profile-list-side profile-list-side-quiet">留痕</text>
+      </view>
+
+      <view class="profile-list-item" bindtap="scrollToAuthorPanel">
+        <view class="profile-list-main">
+          <text class="profile-list-title">作者简介</text>
+          <text class="profile-list-desc">看看这款小程序是谁在继续打磨</text>
+        </view>
+        <text class="profile-list-side">进入</text>
+      </view>
+
+      <view class="profile-list-item" bindtap="toggleFeedbackPanel">
+        <view class="profile-list-main">
+          <text class="profile-list-title">意见反馈</text>
+          <text class="profile-list-desc">{{showFeedbackPanel ? '已展开，欢迎把问题、建议和想法告诉我' : '默认隐藏，点击后再展开填写'}}</text>
+        </view>
+        <text class="profile-list-side">{{showFeedbackPanel ? '收起' : '展开'}}</text>
+      </view>
+
+      <view class="profile-list-item" bindtap="toggleRewardPanel">
+        <view class="profile-list-main">
+          <text class="profile-list-title">赞赏支持</text>
+          <text class="profile-list-desc">{{showRewardPanel ? '已展开，可查看后续赞赏与联系方式预留' : '默认隐藏，点击后再展开查看'}}</text>
+        </view>
+        <text class="profile-list-side">{{showRewardPanel ? '收起' : '展开'}}</text>
+      </view>
+    </view>
+
+    <view class="paper-landscape">
+      <view class="landscape-mist"></view>
+      <view class="landscape-peak landscape-peak-left"></view>
+      <view class="landscape-peak landscape-peak-middle"></view>
+      <view class="landscape-peak landscape-peak-right"></view>
+      <view class="landscape-water"></view>
+      <view class="landscape-pavilion"></view>
+      <view class="landscape-boat"></view>
+      <view class="landscape-sun"></view>
+    </view>
+  </view>
+
+  <view id="author-panel" class="section-panel">
+    <view class="section-head">
+      <view>
+        <text class="section-title">作者简介</text>
+        <text class="section-subtitle">关于月可可与这款小程序</text>
+      </view>
+      <text class="section-mark">01</text>
+    </view>
+
+    <view class="author-card">
+      <image class="author-avatar" src="../../assets/author-avatar.JPG" mode="aspectFill"></image>
+      <view class="author-copy">
+        <text class="author-name">{{author.name}}</text>
+        <text class="author-text">{{author.intro}}</text>
+        <text class="author-text">{{author.detail}}</text>
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{showFeedbackPanel}}" id="feedback-panel" class="section-panel">
+    <view class="section-head">
+      <view>
+        <text class="section-title">意见反馈</text>
+        <text class="section-subtitle">想优化什么，欢迎直接告诉我</text>
+      </view>
+      <text class="section-mark">02</text>
+    </view>
+
+    <textarea
+      class="feedback-input"
+      placeholder="欢迎告诉我你还想增加什么功能，或者哪些地方还可以优化"
+      maxlength="300"
+      auto-height
+      value="{{feedback}}"
+      bindinput="handleFeedbackInput"
+    ></textarea>
+
+    <text class="feedback-tip">提交后会写入云端 `feedbacks` 集合，你可以在云开发控制台统一查看。</text>
+
+    <button class="submit-button section-button" loading="{{feedbackSubmitting}}" bindtap="submitFeedback">提交反馈</button>
+  </view>
+
+  <view wx:if="{{showRewardPanel}}" id="reward-panel" class="section-panel">
+    <view class="section-head">
+      <view>
+        <text class="section-title">赞赏支持</text>
+        <text class="section-subtitle">留一个温柔入口，等后续慢慢补全</text>
+      </view>
+      <text class="section-mark">03</text>
+    </view>
+
+    <view class="reward-card">
+      <view class="reward-copy">
+        <text class="reward-title">赞赏入口预留</text>
+        <text class="reward-text">{{rewardTip}}</text>
+      </view>
+      <button class="submit-button section-button reward-button" bindtap="handleRewardTap">查看说明</button>
+    </view>
+  </view>
+
+  <view class="page-closing">
+    <text class="page-closing-line">且以清风明月，伴君诗书年华</text>
+    <view class="page-closing-seal"></view>
+  </view>
+
+  <view class="bottom-dock">
+    <view class="bottom-option bottom-option-todo" bindtap="goToTodoPage">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">待办</text>
+    </view>
+    <view class="bottom-option bottom-option-checkin" bindtap="goToCheckinPage">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">打卡</text>
+    </view>
+    <view class="bottom-option bottom-option-active bottom-option-settings" bindtap="goToSettingsPage">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">设置</text>
+    </view>
+  </view>
+</view>
