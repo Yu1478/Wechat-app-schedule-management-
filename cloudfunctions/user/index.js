@@ -11,6 +11,10 @@ function buildDefaultNickname(openid) {
   return `用户${openid.slice(-4)}`;
 }
 
+function buildDefaultRole() {
+  return 'user';
+}
+
 async function findUserByOpenid(openid) {
   const result = await usersCollection.where({ openid }).limit(1).get();
   return result.data[0] || null;
@@ -53,6 +57,7 @@ exports.main = async (event) => {
         nickname: buildDefaultNickname(openid),
         avatarUrl: '',
         bio: '',
+        role: buildDefaultRole(),
         createdAt: now,
         lastLoginAt: now,
         updatedAt: now
@@ -93,39 +98,30 @@ exports.main = async (event) => {
     const profile = event.profile || {};
     let user = await findUserByOpenid(openid);
 
+    if (!user) {
+      return {
+        success: false,
+        message: '请先完成登录后再保存资料'
+      };
+    }
+
     const nextProfile = {
       nickname: (profile.nickname || '').trim() || (user && user.nickname) || buildDefaultNickname(openid),
       avatarUrl: profile.avatarUrl || (user && user.avatarUrl) || '',
       bio: (profile.bio || '').trim(),
+      role: (user && user.role) || buildDefaultRole(),
       updatedAt: now,
       lastLoginAt: now
     };
 
-    if (!user) {
-      const newUser = {
-        openid,
-        createdAt: now,
-        ...nextProfile
-      };
+    await usersCollection.doc(user._id).update({
+      data: nextProfile
+    });
 
-      const addResult = await usersCollection.add({
-        data: newUser
-      });
-
-      user = {
-        _id: addResult._id,
-        ...newUser
-      };
-    } else {
-      await usersCollection.doc(user._id).update({
-        data: nextProfile
-      });
-
-      user = {
-        ...user,
-        ...nextProfile
-      };
-    }
+    user = {
+      ...user,
+      ...nextProfile
+    };
 
     return {
       success: true,

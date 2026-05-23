@@ -1,0 +1,32 @@
+<view class="page">
+  <view class="hero-card">
+    <text class="eyebrow">TASK HISTORY</text>
+    <text class="hero-title">任务历史</text>
+    <text class="hero-subtitle">已完成的待办会沉淀在这里，方便回顾，不打扰首页。</text>
+  </view>
+
+  <view class="panel">
+    <view class="panel-header">
+      <view>
+        <text class="panel-title">历史归档</text>
+        <text class="panel-tip">{{historyTasks.length}} 条已完成任务</text>
+      </view>
+    </view>
+
+    <view wx:if="{{historyTasks.length === 0}}" class="empty-state">
+      <text class="empty-title">还没有历史任务</text>
+      <text class="empty-subtitle">完成过的任务会自动显示在这里。</text>
+    </view>
+
+    <view wx:else class="history-list">
+      <block wx:for="{{historyTasks}}" wx:key="id">
+        <view class="history-card">
+          <text class="history-title">{{item.title}}</text>
+          <text class="history-meta">截止：{{item.dueDateTimeText}}</text>
+          <text class="history-meta">完成：{{item.completedAtText}}</text>
+          <text wx:if="{{item.detail}}" class="history-detail">{{item.detail}}</text>
+        </view>
+      </block>
+    </view>
+  </view>
+</view>

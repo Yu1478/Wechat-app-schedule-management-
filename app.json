@@ -2,6 +2,9 @@
   "lazyCodeLoading": "requiredComponents",
   "pages": [
     "pages/index/index",
+    "pages/announcements/announcements",
+    "pages/announcement-admin/announcement-admin",
+    "pages/task-history/task-history",
     "pages/checkin/checkin",
     "pages/settings/settings"
   ],

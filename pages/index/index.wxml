@@ -30,283 +30,294 @@
 
   <view class="panel">
     <view class="ink-divider"></view>
-    <view class="panel-header">
+    <view class="panel-header panel-header-compact">
       <view>
-        <text class="panel-title">待办录入</text>
-        <text class="panel-tip">默认收起，需要时再展开，首页会更清爽。</text>
+        <text class="panel-title">公告栏</text>
       </view>
-      <text class="panel-index">01</text>
+      <text class="panel-index">00</text>
     </view>
 
-    <button class="submit-button action-button" bindtap="toggleTaskForm">
-      <block wx:if="{{showTaskForm}}">收起录入表单</block>
-      <block wx:else>添加一条待办</block>
-    </button>
-
-    <view wx:if="{{showTaskForm}}" class="task-form">
-      <view class="field">
-        <text class="field-label">待办内容</text>
-        <input
-          class="text-input"
-          placeholder="例如：完成产品原型"
-          value="{{form.title}}"
-          maxlength="40"
-          bindinput="handleTitleInput"
-        />
-      </view>
-
-      <view class="field">
-        <text class="field-label">截止日期</text>
-        <picker mode="date" value="{{form.dueDate}}" start="{{minDate}}" bindchange="handleDateChange">
-          <view class="picker-input {{form.dueDate ? 'picker-filled' : ''}}">
-            {{form.dueDate || '请选择日期'}}
-          </view>
-        </picker>
-      </view>
-
-      <view class="field">
-        <text class="field-label">详细内容</text>
-        <textarea
-          class="detail-input"
-          placeholder="可以补充更具体的安排，点击待办后可以查看"
-          value="{{form.detail}}"
-          maxlength="180"
-          auto-height
-          bindinput="handleDetailInput"
-        ></textarea>
-      </view>
-
-      <view class="field">
-        <text class="field-label">重要程度</text>
-        <view class="priority-row">
-          <block wx:for="{{priorityOptions}}" wx:key="value">
-            <view
-              class="priority-pill {{form.priority === item.value ? 'priority-pill-active' : ''}}"
-              data-value="{{item.value}}"
-              bindtap="handlePriorityChange"
-            >
-              <text>{{item.label}}</text>
-            </view>
-          </block>
+    <view class="announcement-fold" bindtap="goToAnnouncementPage">
+      <view class="announcement-fold-main">
+        <view class="announcement-fold-title-row">
+          <text class="announcement-fold-title">查看公告</text>
+          <view wx:if="{{hasUnreadAnnouncement}}" class="announcement-dot"></view>
         </view>
+        <text class="announcement-fold-subtitle" wx:if="{{announcementLoading}}">正在读取最新公告</text>
+        <text class="announcement-fold-subtitle" wx:elif="{{latestAnnouncement}}">{{latestAnnouncement.title}}</text>
+        <text class="announcement-fold-subtitle" wx:else>{{announcementError || '暂无公告'}}</text>
       </view>
-
-      <button class="submit-button" bindtap="handleAddTask">加入日历</button>
+      <text class="announcement-fold-arrow">进入</text>
     </view>
   </view>
 
-  <view class="panel calendar-panel">
-    <view class="ink-divider"></view>
-    <view class="calendar-header">
-      <view class="calendar-title-wrap">
-        <text class="panel-title">{{calendarTitle}}</text>
-        <text class="calendar-month">{{currentPeriodLabel}}</text>
-      </view>
-      <view class="calendar-actions">
-        <view class="view-switch">
-          <block wx:for="{{calendarViewOptions}}" wx:key="value">
-            <view
-              class="view-switch-option {{calendarView === item.value ? 'view-switch-option-active' : ''}}"
-              data-view="{{item.value}}"
-              bindtap="handleCalendarViewChange"
-            >
-              {{item.label}}
-            </view>
-          </block>
+  <view class="home-section-switch">
+    <view class="home-section-chip {{activeHomeSection === 'overview' ? 'home-section-chip-active' : ''}}" data-section="overview" bindtap="handleHomeSectionChange">视图安排</view>
+    <view class="home-section-chip {{activeHomeSection === 'tasks' ? 'home-section-chip-active' : ''}}" data-section="tasks" bindtap="handleHomeSectionChange">待办列表</view>
+  </view>
+
+  <block wx:if="{{activeHomeSection === 'overview'}}">
+    <view class="panel calendar-panel">
+      <view class="ink-divider"></view>
+      <view class="calendar-header">
+        <view class="calendar-title-wrap">
+          <text class="panel-title">{{calendarTitle}}</text>
+          <text class="calendar-month">{{currentPeriodLabel}}</text>
         </view>
-        <view class="calendar-nav" bindtap="goPrevMonth">‹</view>
-        <view class="calendar-nav" bindtap="goNextMonth">›</view>
+        <view class="calendar-actions">
+          <view class="view-switch">
+            <block wx:for="{{calendarViewOptions}}" wx:key="value">
+              <view class="view-switch-option {{calendarView === item.value ? 'view-switch-option-active' : ''}}" data-view="{{item.value}}" bindtap="handleCalendarViewChange">{{item.label}}</view>
+            </block>
+          </view>
+          <view class="calendar-nav" bindtap="goPrevMonth">‹</view>
+          <view class="calendar-nav" bindtap="goNextMonth">›</view>
+        </view>
       </view>
-    </view>
 
-    <view class="legend-row">
-      <view class="legend-item">
-        <view class="legend-dot task-dot-critical"></view>
-        <text class="legend-text">最急最重</text>
+      <view class="legend-row">
+        <view class="legend-item">
+          <view class="legend-dot task-dot-critical"></view>
+          <text class="legend-text">最急最重</text>
+        </view>
+        <view class="legend-item">
+          <view class="legend-dot task-dot-warning"></view>
+          <text class="legend-text">近期关注</text>
+        </view>
+        <view class="legend-item">
+          <view class="legend-dot task-dot-calm"></view>
+          <text class="legend-text">从容安排</text>
+        </view>
       </view>
-      <view class="legend-item">
-        <view class="legend-dot task-dot-warning"></view>
-        <text class="legend-text">近期关注</text>
-      </view>
-      <view class="legend-item">
-        <view class="legend-dot task-dot-calm"></view>
-        <text class="legend-text">从容安排</text>
-      </view>
-    </view>
 
-    <view class="week-row">
-      <block wx:for="{{weekdays}}" wx:key="*this">
-        <text class="week-label">{{item}}</text>
-      </block>
-    </view>
+      <view class="week-row">
+        <block wx:for="{{weekdays}}" wx:key="*this">
+          <text class="week-label">{{item}}</text>
+        </block>
+      </view>
 
-    <view class="calendar-grid {{calendarView === 'week' ? 'calendar-grid-week' : ''}}">
-      <block wx:for="{{calendarDays}}" wx:key="key">
-        <view
-          class="day-cell {{item.isCurrentMonth ? '' : 'day-cell-muted'}} {{item.isToday ? 'day-cell-today' : ''}} {{item.isSelected ? 'day-cell-selected' : ''}} {{calendarView === 'week' ? 'day-cell-week' : ''}}"
-          data-date="{{item.date}}"
-          data-current="{{item.isCurrentMonth}}"
-          bindtap="selectCalendarDay"
-        >
-          <block wx:if="{{calendarView === 'week'}}">
-            <view class="week-card">
-              <view class="week-card-top">
-                <text class="day-number day-number-week">{{item.day}}</text>
-                <text wx:if="{{item.tasks.length}}" class="week-task-count">{{item.tasks.length}}</text>
+      <view class="calendar-grid {{calendarView === 'week' ? 'calendar-grid-week' : ''}}">
+        <block wx:for="{{calendarDays}}" wx:key="key">
+          <view class="day-cell {{item.isCurrentMonth ? '' : 'day-cell-muted'}} {{item.isToday ? 'day-cell-today' : ''}} {{item.isSelected ? 'day-cell-selected' : ''}} {{calendarView === 'week' ? 'day-cell-week' : ''}}" data-date="{{item.date}}" bindtap="selectCalendarDay">
+            <block wx:if="{{calendarView === 'week'}}">
+              <view class="week-card">
+                <view class="week-card-top">
+                  <text class="day-number day-number-week">{{item.day}}</text>
+                  <text wx:if="{{item.tasks.length}}" class="week-task-count">{{item.tasks.length}}</text>
+                </view>
+                <view wx:if="{{item.previewTasks.length}}" class="week-task-list">
+                  <block wx:for="{{item.previewTasks}}" wx:key="id" wx:for-item="taskPreview">
+                    <view class="week-task-chip week-task-chip-{{taskPreview.tone}}">
+                      <text class="week-task-chip-text">{{taskPreview.title}}</text>
+                    </view>
+                  </block>
+                  <text wx:if="{{item.extraTaskCount > 0}}" class="week-task-more">+{{item.extraTaskCount}}</text>
+                </view>
+                <text wx:else class="week-task-empty">暂无任务</text>
               </view>
-              <view wx:if="{{item.previewTasks.length}}" class="week-task-list">
-                <block wx:for="{{item.previewTasks}}" wx:key="id" wx:for-item="taskPreview">
-                  <view class="week-task-chip week-task-chip-{{taskPreview.tone}}">
-                    <text class="week-task-chip-text">{{taskPreview.title}}</text>
-                  </view>
+            </block>
+            <block wx:else>
+              <text class="day-number">{{item.day}}</text>
+              <view class="day-dots" wx:if="{{item.tasks.length}}">
+                <block wx:for="{{item.tasks}}" wx:key="id">
+                  <view class="task-dot task-dot-{{item.tone}}"></view>
                 </block>
-                <text wx:if="{{item.extraTaskCount > 0}}" class="week-task-more">+{{item.extraTaskCount}}</text>
               </view>
-              <text wx:else class="week-task-empty">暂无任务</text>
-            </view>
-          </block>
-          <block wx:else>
-            <text class="day-number">{{item.day}}</text>
-            <view class="day-dots" wx:if="{{item.tasks.length}}">
-              <block wx:for="{{item.tasks}}" wx:key="id">
-                <view class="task-dot task-dot-{{item.tone}}"></view>
-              </block>
+            </block>
+          </view>
+        </block>
+      </view>
+
+      <view class="calendar-focus">
+        <view class="calendar-focus-head">
+          <view>
+            <text class="calendar-focus-title">{{selectedDateLabel}}</text>
+            <text class="calendar-focus-subtitle">{{selectedDateTasks.length ? '当天有 ' + selectedDateTasks.length + ' 条任务' : '当天暂无任务'}}</text>
+          </view>
+          <text class="calendar-focus-badge">{{calendarView === 'week' ? '周内查看' : '月内查看'}}</text>
+        </view>
+
+        <view wx:if="{{selectedDateTasks.length}}" class="calendar-focus-list">
+          <block wx:for="{{selectedDateTasks}}" wx:key="id">
+            <view class="calendar-focus-item">
+              <view class="calendar-focus-dot task-dot-{{item.tone}}"></view>
+              <view class="calendar-focus-main">
+                <text class="calendar-focus-item-title">{{item.title}}</text>
+                <text class="calendar-focus-item-meta">{{item.dueDateTimeText}}</text>
+              </view>
             </view>
           </block>
         </view>
-      </block>
+
+        <view wx:else class="calendar-focus-empty">
+          <text class="calendar-focus-empty-text">点击其他日期，也可以快速查看那一天是否有任务。</text>
+        </view>
+      </view>
     </view>
 
-    <view class="calendar-focus">
-      <view class="calendar-focus-head">
+    <view class="panel">
+      <view class="ink-divider"></view>
+      <view class="panel-header">
         <view>
-          <text class="calendar-focus-title">{{selectedDateLabel}}</text>
-          <text class="calendar-focus-subtitle">
-            {{selectedDateTasks.length ? '当天有 ' + selectedDateTasks.length + ' 条任务' : '当天暂无任务'}}
-          </text>
+          <text class="panel-title">当天安排</text>
+          <text class="panel-tip">{{selectedDateLabel}} · {{selectedDateTasks.length}} 条任务</text>
         </view>
-        <text class="calendar-focus-badge">{{calendarView === 'week' ? '周内查看' : '月内查看'}}</text>
+        <text class="panel-index">02</text>
       </view>
 
-      <view wx:if="{{selectedDateTasks.length}}" class="calendar-focus-list">
+      <view wx:if="{{selectedDateTasks.length === 0}}" class="empty-state">
+        <text class="empty-title">这一天还没有安排</text>
+        <text class="empty-subtitle">可以先在上方添加待办，或者切换别的日期看看。</text>
+      </view>
+
+      <view wx:else class="day-focus-list">
         <block wx:for="{{selectedDateTasks}}" wx:key="id">
-          <view class="calendar-focus-item">
-            <view class="calendar-focus-dot task-dot-{{item.tone}}"></view>
-            <view class="calendar-focus-main">
-              <text class="calendar-focus-item-title">{{item.title}}</text>
-              <text class="calendar-focus-item-meta">{{item.deadlineText}}</text>
-            </view>
-          </view>
-        </block>
-      </view>
-
-      <view wx:else class="calendar-focus-empty">
-        <text class="calendar-focus-empty-text">点击其他日期也可以快速查看那一天是否有任务。</text>
-      </view>
-    </view>
-  </view>
-
-  <view class="panel">
-    <view class="ink-divider"></view>
-    <view class="panel-header">
-      <view>
-        <text class="panel-title">当天安排</text>
-        <text class="panel-tip">{{selectedDateLabel}} · {{selectedDateTasks.length}} 条任务</text>
-      </view>
-      <text class="panel-index">02</text>
-    </view>
-
-    <view wx:if="{{selectedDateTasks.length === 0}}" class="empty-state">
-      <text class="empty-title">这一天还没有安排</text>
-      <text class="empty-subtitle">可以先在上方添加待办，或者切换别的日期看看。</text>
-    </view>
-
-    <view wx:else class="day-focus-list">
-      <block wx:for="{{selectedDateTasks}}" wx:key="id">
-        <view class="day-focus-item">
-          <view class="day-focus-dot task-dot-{{item.tone}}"></view>
-          <text class="day-focus-title">{{item.title}}</text>
-          <text class="day-focus-state">{{item.deadlineText}}</text>
-        </view>
-      </block>
-    </view>
-  </view>
-
-  <view class="panel">
-    <view class="ink-divider"></view>
-    <view class="panel-header">
-      <view>
-        <text class="panel-title">待办列表</text>
-        <text class="panel-tip">{{visibleTasks.length}} 条显示中</text>
-      </view>
-      <text class="panel-index">03</text>
-    </view>
-
-    <view class="toolbar-row">
-      <view class="sort-switch">
-        <view
-          class="sort-option {{sortMode === 'date' ? 'sort-option-active' : ''}}"
-          data-mode="date"
-          bindtap="handleSortModeChange"
-        >
-          按时间
-        </view>
-        <view
-          class="sort-option {{sortMode === 'priority' ? 'sort-option-active' : ''}}"
-          data-mode="priority"
-          bindtap="handleSortModeChange"
-        >
-          按重要
-        </view>
-      </view>
-
-      <view class="filter-switch">
-        <block wx:for="{{filterOptions}}" wx:key="value">
-          <view
-            class="filter-option {{filterMode === item.value ? 'filter-option-active' : ''}}"
-            data-mode="{{item.value}}"
-            bindtap="handleFilterModeChange"
-          >
-            {{item.label}}
+          <view class="day-focus-item">
+            <view class="day-focus-dot task-dot-{{item.tone}}"></view>
+            <text class="day-focus-title">{{item.title}}</text>
+            <text class="day-focus-state">{{item.timeDisplayText}} · {{item.deadlineText}}</text>
           </view>
         </block>
       </view>
     </view>
+  </block>
 
-    <view wx:if="{{visibleTasks.length === 0}}" class="empty-state">
-      <text class="empty-title">当前筛选下没有待办</text>
-      <text class="empty-subtitle">换一种筛选方式，或者添加新的任务试试。</text>
-    </view>
+  <block wx:if="{{activeHomeSection === 'tasks'}}">
+    <view class="panel">
+      <view class="ink-divider"></view>
+      <view class="panel-header">
+        <view>
+          <text class="panel-title">待办录入</text>
+          <text class="panel-tip">新增、编辑和状态切换都在这里</text>
+        </view>
+        <text class="panel-index">01</text>
+      </view>
 
-    <view wx:else class="task-list">
-      <block wx:for="{{visibleTasks}}" wx:key="id">
-        <view class="task-card {{item.completed ? 'task-card-done' : ''}}">
-          <view class="task-accent task-accent-{{item.tone}}"></view>
-          <view class="task-row">
-            <view class="task-check {{item.completed ? 'task-check-done' : ''}}" data-id="{{item.id}}" bindtap="toggleTaskDone"></view>
-            <view class="task-main" data-id="{{item.id}}" bindtap="toggleTaskDetail">
-              <text class="task-title {{item.completed ? 'task-title-done' : ''}}">{{item.title}}</text>
-              <text class="task-date">{{item.shortDate}}</text>
-              <text class="task-deadline">{{item.deadlineText}}</text>
+      <button class="submit-button action-button" bindtap="toggleTaskForm">
+        <block wx:if="{{showTaskForm}}">收起录入表单</block>
+        <block wx:else>添加一条待办</block>
+      </button>
+
+      <view wx:if="{{showTaskForm}}" class="task-form">
+        <view class="field">
+          <text class="field-label">待办内容</text>
+          <input class="text-input" placeholder="例如：完成产品原型" value="{{form.title}}" maxlength="40" bindinput="handleTitleInput" />
+        </view>
+
+        <view class="field">
+          <text class="field-label">截止日期</text>
+          <picker mode="date" value="{{form.dueDate}}" start="{{minDate}}" bindchange="handleDateChange">
+            <view class="picker-input {{form.dueDate ? 'picker-filled' : ''}}">
+              {{form.dueDate || '请选择日期'}}
             </view>
-            <view class="task-meta" data-id="{{item.id}}" bindtap="toggleTaskDetail">
-              <text class="tag priority-tag priority-tag-{{item.tone}}">{{item.toneText}}</text>
-              <text class="task-priority">{{item.priorityText}}</text>
-            </view>
-            <text class="task-arrow" data-id="{{item.id}}" bindtap="toggleTaskDetail" wx:if="{{item.expanded}}">收起</text>
-            <text class="task-arrow" data-id="{{item.id}}" bindtap="toggleTaskDetail" wx:else>查看</text>
+          </picker>
+        </view>
+
+        <view class="field">
+          <view class="field-head">
+            <text class="field-label">截止时间</text>
+            <text class="field-action" bindtap="clearTimeSelection">不填时间</text>
           </view>
-          <view class="task-detail" wx:if="{{item.expanded}}">
-            <text class="task-detail-text" wx:if="{{item.detail}}">{{item.detail}}</text>
-            <text class="task-detail-text" wx:else>这条待办还没有补充更详细的说明。</text>
-            <view class="task-actions">
-              <text class="task-delete" data-id="{{item.id}}" bindtap="handleDeleteTask">删除</text>
+          <picker mode="time" value="{{form.dueTime}}" bindchange="handleTimeChange">
+            <view class="picker-input {{form.dueTime ? 'picker-filled' : ''}}">
+              {{form.dueTime || '可选，不填则按全天处理'}}
             </view>
+          </picker>
+        </view>
+
+        <view class="field">
+          <text class="field-label">详细内容</text>
+          <textarea class="detail-input" placeholder="可以补充更具体的安排，点开待办后可以查看" value="{{form.detail}}" maxlength="180" auto-height bindinput="handleDetailInput"></textarea>
+        </view>
+
+        <view class="field">
+          <text class="field-label">重要程度</text>
+          <view class="priority-row">
+            <block wx:for="{{priorityOptions}}" wx:key="value">
+              <view class="priority-pill {{form.priority === item.value ? 'priority-pill-active' : ''}}" data-value="{{item.value}}" bindtap="handlePriorityChange">
+                <text>{{item.label}}</text>
+              </view>
+            </block>
           </view>
         </view>
-      </block>
+
+        <button class="submit-button" bindtap="handleAddTask">加入日历</button>
+      </view>
     </view>
-  </view>
+
+    <view class="panel">
+      <view class="ink-divider"></view>
+      <view class="panel-header">
+        <view>
+          <text class="panel-title">待办列表</text>
+          <text class="panel-tip">{{visibleTasks.length}} 条显示中</text>
+        </view>
+        <text class="panel-index">02</text>
+      </view>
+
+      <view class="toolbar-row">
+        <view class="sort-switch">
+          <view class="sort-option {{sortMode === 'date' ? 'sort-option-active' : ''}}" data-mode="date" bindtap="handleSortModeChange">按时间</view>
+          <view class="sort-option {{sortMode === 'priority' ? 'sort-option-active' : ''}}" data-mode="priority" bindtap="handleSortModeChange">按重要</view>
+        </view>
+
+        <view class="filter-switch">
+          <block wx:for="{{filterOptions}}" wx:key="value">
+            <view class="filter-option {{filterMode === item.value ? 'filter-option-active' : ''}}" data-mode="{{item.value}}" bindtap="handleFilterModeChange">{{item.label}}</view>
+          </block>
+        </view>
+      </view>
+
+      <view wx:if="{{visibleTasks.length === 0}}" class="empty-state">
+        <text class="empty-title">当前筛选下没有待办</text>
+        <text class="empty-subtitle">换一种筛选方式，或者添加新的任务试试。</text>
+      </view>
+
+      <view wx:else class="task-list">
+        <block wx:for="{{visibleTasks}}" wx:key="id">
+          <view class="task-card {{item.completed ? 'task-card-done' : ''}}">
+            <view class="task-accent task-accent-{{item.tone}}"></view>
+            <view class="task-row">
+              <view class="task-check {{item.completed ? 'task-check-done' : ''}}" data-id="{{item.id}}" bindtap="toggleTaskDone"></view>
+              <view class="task-main" data-id="{{item.id}}" bindtap="toggleTaskDetail">
+                <text class="task-title {{item.completed ? 'task-title-done' : ''}}">{{item.title}}</text>
+                <text class="task-date">{{item.shortDate}}</text>
+                <text class="task-time">{{item.timeDisplayText}}</text>
+                <text class="task-deadline">{{item.deadlineText}}</text>
+              </view>
+              <view class="task-meta" data-id="{{item.id}}" bindtap="toggleTaskDetail">
+                <text class="tag priority-tag priority-tag-{{item.tone}}">{{item.toneText}}</text>
+                <text class="task-priority">{{item.priorityText}}</text>
+              </view>
+              <text class="task-arrow" data-id="{{item.id}}" bindtap="toggleTaskDetail" wx:if="{{item.expanded}}">收起</text>
+              <text class="task-arrow" data-id="{{item.id}}" bindtap="toggleTaskDetail" wx:else>查看</text>
+            </view>
+            <view class="task-detail" wx:if="{{item.expanded}}">
+              <text class="task-detail-text" wx:if="{{item.detail}}">{{item.detail}}</text>
+              <text class="task-detail-text" wx:else>这条待办还没有补充更详细的说明。</text>
+              <text class="task-detail-meta">截止：{{item.dueDateTimeText}}</text>
+              <view class="task-actions">
+                <text class="task-delete" data-id="{{item.id}}" bindtap="handleDeleteTask">删除</text>
+              </view>
+            </view>
+          </view>
+        </block>
+      </view>
+    </view>
+
+    <view class="panel">
+      <view class="ink-divider"></view>
+      <view class="panel-header">
+        <view>
+          <text class="panel-title">任务历史</text>
+          <text class="panel-tip">已归档 {{historyCount}} 条，点击进入单独页面查看</text>
+        </view>
+        <text class="panel-index">03</text>
+      </view>
+
+      <button class="submit-button action-button history-entry-button" bindtap="goToTaskHistoryPage">查看任务历史</button>
+    </view>
+  </block>
 
   <view class="bottom-dock">
     <view class="bottom-option bottom-option-active bottom-option-todo" bindtap="goToTodoPage">

@@ -1,0 +1,42 @@
+<view class="page">
+  <view class="hero-card">
+    <text class="eyebrow">ANNOUNCEMENTS</text>
+    <text class="hero-title">公告中心</text>
+    <text class="hero-subtitle">版本更新、系统通知、活动提醒都会集中展示在这里。</text>
+  </view>
+
+  <view class="panel">
+    <view class="panel-header">
+      <view>
+        <text class="panel-title">全部公告</text>
+        <text class="panel-tip">共 {{announcements.length}} 条已发布内容</text>
+      </view>
+    </view>
+
+    <button class="submit-button" bindtap="goToAdminPage">公告管理</button>
+
+    <view wx:if="{{loading}}" class="empty-state">
+      <text class="empty-title">公告加载中</text>
+      <text class="empty-subtitle">正在同步最新公告内容。</text>
+    </view>
+
+    <view wx:elif="{{announcements.length}}" class="announcement-list">
+      <block wx:for="{{announcements}}" wx:key="_id">
+        <view class="announcement-item">
+          <view class="announcement-head">
+            <text class="announcement-badge">{{item.priorityText}}</text>
+            <text class="announcement-date">{{item.publishText}}</text>
+          </view>
+          <text class="announcement-title">{{item.title}}</text>
+          <text wx:if="{{item.summary}}" class="announcement-summary">{{item.summary}}</text>
+          <text class="announcement-content">{{item.content}}</text>
+        </view>
+      </block>
+    </view>
+
+    <view wx:else class="empty-state">
+      <text class="empty-title">{{error || '暂无公告'}}</text>
+      <text class="empty-subtitle">你可以在云开发数据库 `announcements` 集合中新增公告并设为 `published`。</text>
+    </view>
+  </view>
+</view>

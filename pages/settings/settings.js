@@ -3,8 +3,8 @@ const USER_STORAGE_KEY = 'settingsUserProfile';
 
 const DEFAULT_AUTHOR = {
   name: '月可可',
-  intro: '我是月可可，这是我开发的第一款微信小程序，感谢每一位用户的支持。',
-  detail: '如果你在使用中有任何问题，或者发现了值得继续打磨的地方，都欢迎继续告诉我。'
+  intro: '这是我开发的第一款微信小程序，感谢每一位用户的使用和陪伴。',
+  detail: '设置页先聚焦账户与功能操作，品牌故事与创作背景后续更适合单独放进“关于”页面。'
 };
 
 const DEFAULT_USER_PROFILE = {
@@ -18,6 +18,11 @@ const DEFAULT_USER_PROFILE = {
   createdAtText: '',
   lastLoginAtText: '',
   isLoggedIn: false
+};
+
+const DEFAULT_NOTIFICATION_SETTINGS = {
+  taskReminders: true,
+  checkinReminders: false
 };
 
 function formatDateTime(timestamp) {
@@ -75,18 +80,18 @@ function buildProfileBadge(profile = {}) {
   const completion = getProfileCompletion(profile);
 
   if (!profile.isLoggedIn) {
-    return '未启云笺';
+    return '未登录';
   }
 
   if (completion === 100) {
-    return '竹影清心';
+    return '资料完整';
   }
 
   if (completion >= 67) {
-    return '清风入卷';
+    return '已同步中';
   }
 
-  return '初入墨境';
+  return '待完善';
 }
 
 function buildProfileSubtitle(profile = {}) {
@@ -95,10 +100,10 @@ function buildProfileSubtitle(profile = {}) {
   }
 
   if (profile.isLoggedIn) {
-    return '愿将日常写成温柔的注脚';
+    return '已连接云端，可同步你的资料与使用记录';
   }
 
-  return '登录后可同步保存你的资料与足迹';
+  return '登录后可同步保存头像、昵称和使用足迹';
 }
 
 function buildPresentationState(profile = {}, totalUsers = 0) {
@@ -111,11 +116,11 @@ function buildPresentationState(profile = {}, totalUsers = 0) {
     profileBadgeText: buildProfileBadge(profile),
     accountMetrics: [
       {
-        label: '相伴天数',
+        label: '使用天数',
         value: getJoinDaysText(profile.createdAt)
       },
       {
-        label: '云端同路',
+        label: '云端用户',
         value: `${totalUsers || 0}`
       },
       {
@@ -130,15 +135,17 @@ Page({
   data: {
     author: DEFAULT_AUTHOR,
     feedback: '',
-    rewardTip: '哎呦被我逮住了吧，这么想资助月可可，感谢啦，打赏功能暂时关闭。',
     cloudReady: false,
     cloudError: '',
     loginLoading: false,
     profileSaving: false,
     feedbackSubmitting: false,
-    showAccountActions: false,
+    flowerSubmitting: false,
+    flowerStatsLoading: false,
+    flowerCount: 0,
+    showAccountActions: true,
     showFeedbackPanel: false,
-    showRewardPanel: false,
+    notificationSettings: DEFAULT_NOTIFICATION_SETTINGS,
     usageStats: {
       userCount: 0
     },
@@ -146,14 +153,15 @@ Page({
     userDraft: pickDraft(DEFAULT_USER_PROFILE),
     profileDisplayName: '未登录',
     profileInitialText: '未',
-    profileSubtitleText: '登录后可同步保存你的资料与足迹',
-    profileBadgeText: '未启云笺',
+    profileSubtitleText: '登录后可同步保存头像、昵称和使用足迹',
+    profileBadgeText: '未登录',
     accountMetrics: buildPresentationState(DEFAULT_USER_PROFILE, 0).accountMetrics
   },
 
   onLoad() {
     this.restoreLocalState();
     this.refreshCloudState();
+    this.loadFlowerStats();
   },
 
   onShow() {
@@ -223,6 +231,35 @@ Page({
     }
   },
 
+  async loadFlowerStats() {
+    if (!this.data.cloudReady) {
+      return;
+    }
+
+    this.setData({
+      flowerStatsLoading: true
+    });
+
+    try {
+      const result = await wx.cloud.callFunction({
+        name: 'flower',
+        data: {
+          action: 'stats'
+        }
+      });
+
+      this.setData({
+        flowerCount: Number((result.result && result.result.totalFlowers) || 0)
+      });
+    } catch (error) {
+      console.warn('load flower stats failed:', error);
+    } finally {
+      this.setData({
+        flowerStatsLoading: false
+      });
+    }
+  },
+
   async handleLogin() {
     if (!this.data.cloudReady) {
       wx.showToast({
@@ -264,7 +301,7 @@ Page({
           userCount
         },
         cloudError: '',
-        showAccountActions: false,
+        showAccountActions: true,
         ...buildPresentationState(profile, userCount)
       });
 
@@ -302,15 +339,44 @@ Page({
     });
   },
 
+  ensureLoggedIn() {
+    if (this.data.userProfile.isLoggedIn) {
+      return true;
+    }
+
+    this.setData({
+      showAccountActions: true
+    });
+
+    wx.showToast({
+      title: '请先登录后再编辑资料',
+      icon: 'none'
+    });
+
+    return false;
+  },
+
   handleNicknameInput(event) {
+    if (!this.data.userProfile.isLoggedIn) {
+      return;
+    }
+
     this.updateDraftField('nickname', event.detail.value);
   },
 
   handleBioInput(event) {
+    if (!this.data.userProfile.isLoggedIn) {
+      return;
+    }
+
     this.updateDraftField('bio', event.detail.value);
   },
 
   handleChooseAvatar(event) {
+    if (!this.ensureLoggedIn()) {
+      return;
+    }
+
     const { avatarUrl } = event.detail;
 
     if (!avatarUrl) {
@@ -327,11 +393,7 @@ Page({
   },
 
   async saveUserProfile() {
-    if (!this.data.userProfile.isLoggedIn) {
-      wx.showToast({
-        title: '请先登录',
-        icon: 'none'
-      });
+    if (!this.ensureLoggedIn()) {
       return;
     }
 
@@ -368,6 +430,10 @@ Page({
         }
       });
 
+      if (!result.result || !result.result.success) {
+        throw new Error((result.result && result.result.message) || 'saveProfile failed');
+      }
+
       const profile = normalizeUserProfile(result.result.user || {});
 
       this.persistUserProfile(profile);
@@ -375,7 +441,7 @@ Page({
         userProfile: profile,
         userDraft: pickDraft(profile),
         cloudError: '',
-        showAccountActions: false,
+        showAccountActions: true,
         ...buildPresentationState(profile, this.data.usageStats.userCount)
       });
 
@@ -450,7 +516,8 @@ Page({
 
       wx.setStorageSync(FEEDBACK_STORAGE_KEY, '');
       this.setData({
-        feedback: ''
+        feedback: '',
+        showFeedbackPanel: false
       });
 
       wx.showToast({
@@ -470,43 +537,82 @@ Page({
     }
   },
 
-  handleRewardTap() {
-    wx.showModal({
-      title: '赞赏功能',
-      content: '这里先预留了入口，后续你准备好赞赏码后，我可以继续帮你接成完整展示页。',
-      showCancel: false
+  toggleFeedbackPanel() {
+    this.setData({
+      showFeedbackPanel: !this.data.showFeedbackPanel
     });
   },
 
-  scrollToSection(selector) {
-    wx.pageScrollTo({
-      selector,
-      duration: 320
-    });
-  },
-
-  scrollToAuthorPanel() {
-    this.scrollToSection('#author-panel');
-  },
-
-  toggleExpandablePanel(key, selector) {
-    const nextValue = !this.data[key];
+  handleSendFlower() {
+    if (!this.data.cloudReady) {
+      wx.showToast({
+        title: '请先开通云开发',
+        icon: 'none'
+      });
+      return;
+    }
 
     this.setData({
-      [key]: nextValue
-    }, () => {
-      if (nextValue) {
-        this.scrollToSection(selector);
+      flowerSubmitting: true
+    });
+
+    wx.cloud.callFunction({
+      name: 'flower',
+      data: {
+        action: 'send'
       }
+    }).then((result) => {
+      if (!result.result || !result.result.success) {
+        throw new Error((result.result && result.result.message) || 'send flower failed');
+      }
+
+      this.setData({
+        flowerCount: this.data.flowerCount + 1
+      });
+
+      wx.showToast({
+        title: '花已送出',
+        icon: 'success'
+      });
+    }).catch((error) => {
+      console.warn('send flower failed:', error);
+      wx.showToast({
+        title: '送花失败，请稍后重试',
+        icon: 'none'
+      });
+    }).finally(() => {
+      this.setData({
+        flowerSubmitting: false
+      });
     });
   },
 
-  toggleFeedbackPanel() {
-    this.toggleExpandablePanel('showFeedbackPanel', '#feedback-panel');
+  handleNotificationChange(event) {
+    const { key } = event.currentTarget.dataset;
+
+    if (!key) {
+      return;
+    }
+
+    this.setData({
+      [`notificationSettings.${key}`]: !!event.detail.value
+    });
   },
 
-  toggleRewardPanel() {
-    this.toggleExpandablePanel('showRewardPanel', '#reward-panel');
+  handleComingSoon(event) {
+    const label = event.currentTarget.dataset.label || '该功能';
+    wx.showToast({
+      title: `${label}即将上线`,
+      icon: 'none'
+    });
+  },
+
+  showAboutInfo() {
+    wx.showModal({
+      title: '关于这个小程序',
+      content: '我是月可可，很长时间以来我发现市面上大多日程规划软件都需要付费才可以解锁全部功能，于是抱着打破这一局面、给大家带来便利的目的我开发了这款小程序，感谢大家的使用与支持。如果有任何问题欢迎反馈，如果觉得好用欢迎推荐给身边的朋友。',
+      showCancel: false
+    });
   },
 
   goToTodoPage() {
@@ -521,5 +627,11 @@ Page({
     });
   },
 
-  goToSettingsPage() {}
+  goToSettingsPage() {},
+
+  goToAnnouncementAdminPage() {
+    wx.navigateTo({
+      url: '/pages/announcement-admin/announcement-admin'
+    });
+  }
 });

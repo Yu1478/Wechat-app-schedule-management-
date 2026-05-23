@@ -11,10 +11,9 @@
 .paper-hero,
 .profile-paper,
 .section-panel,
-.author-card,
-.reward-card,
-.profile-list-item,
-.account-actions {
+.settings-item,
+.account-actions,
+.section-block {
   position: relative;
   overflow: hidden;
   border: 1rpx solid rgba(81, 68, 52, 0.08);
@@ -59,7 +58,7 @@
 
 .hero-subtitle {
   display: block;
-  width: 80%;
+  width: 84%;
   margin-top: 16rpx;
   color: #6e6153;
   font-size: 24rpx;
@@ -256,15 +255,71 @@
   font-size: 22rpx;
 }
 
-.account-editor {
+.section-block {
   position: relative;
   z-index: 1;
   margin-top: 30rpx;
-  padding: 26rpx 22rpx 16rpx;
+  padding: 24rpx 22rpx 22rpx;
   border-radius: 24rpx;
-  background: rgba(255, 255, 255, 0.52);
-  border: 1rpx solid rgba(90, 75, 58, 0.06);
-  backdrop-filter: blur(10rpx);
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.section-panel {
+  margin-bottom: 24rpx;
+  padding: 28rpx 24rpx;
+  border-radius: 28rpx;
+  background: linear-gradient(180deg, rgba(255, 252, 247, 0.94) 0%, rgba(248, 244, 236, 0.92) 100%);
+  box-shadow: 0 18rpx 36rpx rgba(96, 78, 58, 0.05);
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16rpx;
+  margin-bottom: 22rpx;
+}
+
+.compact-head {
+  margin-bottom: 18rpx;
+}
+
+.section-title {
+  display: block;
+  color: #221c16;
+  font-size: 34rpx;
+  font-weight: 600;
+  font-family: "Noto Serif SC", "Songti SC", serif;
+}
+
+.section-subtitle {
+  display: block;
+  margin-top: 10rpx;
+  color: #7b6d5d;
+  font-size: 22rpx;
+  line-height: 1.7;
+}
+
+.section-note {
+  display: block;
+  margin: -8rpx 0 16rpx;
+  color: #a09588;
+  font-size: 20rpx;
+  line-height: 1.6;
+}
+
+.section-mark {
+  color: #9f9180;
+  font-size: 20rpx;
+  letter-spacing: 2rpx;
+  font-family: "IBM Plex Mono", "Consolas", monospace;
+}
+
+.account-editor {
+  padding: 0;
+  border: none;
+  background: transparent;
+  backdrop-filter: none;
 }
 
 .field + .field {
@@ -291,6 +346,12 @@
   box-sizing: border-box;
 }
 
+.text-input[disabled],
+.bio-input[disabled] {
+  color: #978a7c;
+  background: rgba(240, 234, 225, 0.9);
+}
+
 .text-input {
   min-height: 88rpx;
   padding: 0 24rpx;
@@ -315,32 +376,35 @@
   line-height: 1.7;
 }
 
-.profile-list {
-  position: relative;
-  z-index: 1;
-  margin-top: 26rpx;
+.settings-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
 }
 
-.profile-list-item {
+.settings-item {
   display: flex;
   align-items: center;
   gap: 18rpx;
-  margin-top: 14rpx;
-  padding: 20rpx 22rpx;
+  padding: 22rpx 22rpx;
   border-radius: 22rpx;
   background: rgba(255, 255, 255, 0.66);
 }
 
-.profile-list-item-static {
+.settings-item-static {
   background: rgba(253, 251, 248, 0.74);
 }
 
-.profile-list-main {
+.switch-item {
+  align-items: flex-start;
+}
+
+.settings-item-main {
   flex: 1;
   min-width: 0;
 }
 
-.profile-list-title {
+.settings-item-title {
   display: block;
   color: #251f19;
   font-size: 28rpx;
@@ -348,7 +412,7 @@
   font-family: "Noto Serif SC", "Songti SC", serif;
 }
 
-.profile-list-desc {
+.settings-item-desc {
   display: block;
   margin-top: 8rpx;
   color: #76695b;
@@ -356,13 +420,17 @@
   line-height: 1.7;
 }
 
-.profile-list-side {
+.support-flower {
+  background: rgba(255, 250, 243, 0.86);
+}
+
+.settings-item-side {
   flex-shrink: 0;
   color: #5c5246;
   font-size: 22rpx;
 }
 
-.profile-list-side-quiet {
+.quiet-side {
   color: #9a8d7f;
 }
 
@@ -370,9 +438,12 @@
   display: flex;
   justify-content: flex-end;
   gap: 14rpx;
-  margin-top: 14rpx;
-  padding: 14rpx 0 4rpx;
+  padding: 14rpx 0 0;
   border: none;
+}
+
+.account-actions-inline {
+  margin-top: 20rpx;
 }
 
 .mini-action-button {
@@ -496,87 +567,6 @@
   box-shadow: 0 0 0 12rpx rgba(214, 120, 95, 0.08);
 }
 
-.section-panel {
-  margin-bottom: 24rpx;
-  padding: 28rpx 24rpx;
-  border-radius: 28rpx;
-  background: linear-gradient(180deg, rgba(255, 252, 247, 0.94) 0%, rgba(248, 244, 236, 0.92) 100%);
-  box-shadow: 0 18rpx 36rpx rgba(96, 78, 58, 0.05);
-}
-
-.section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16rpx;
-  margin-bottom: 22rpx;
-}
-
-.section-title {
-  display: block;
-  color: #221c16;
-  font-size: 34rpx;
-  font-weight: 600;
-  font-family: "Noto Serif SC", "Songti SC", serif;
-}
-
-.section-subtitle {
-  display: block;
-  margin-top: 10rpx;
-  color: #7b6d5d;
-  font-size: 22rpx;
-}
-
-.section-mark {
-  color: #9f9180;
-  font-size: 20rpx;
-  letter-spacing: 2rpx;
-  font-family: "IBM Plex Mono", "Consolas", monospace;
-}
-
-.author-card,
-.reward-card {
-  padding: 22rpx;
-  border-radius: 22rpx;
-  background: rgba(255, 255, 255, 0.58);
-}
-
-.author-card {
-  display: flex;
-  gap: 18rpx;
-  align-items: flex-start;
-}
-
-.author-avatar {
-  width: 104rpx;
-  height: 104rpx;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.author-copy {
-  flex: 1;
-  min-width: 0;
-}
-
-.author-name,
-.reward-title {
-  display: block;
-  color: #201915;
-  font-size: 30rpx;
-  font-weight: 600;
-  font-family: "Noto Serif SC", "Songti SC", serif;
-}
-
-.author-text,
-.reward-text {
-  display: block;
-  margin-top: 12rpx;
-  color: #665a4d;
-  font-size: 24rpx;
-  line-height: 1.85;
-}
-
 .submit-button {
   margin-top: 20rpx;
   border-radius: 999rpx;
@@ -592,15 +582,6 @@
 
 .section-button {
   margin-top: 22rpx;
-}
-
-.reward-copy {
-  position: relative;
-  z-index: 1;
-}
-
-.reward-button {
-  margin-top: 26rpx;
 }
 
 .page-closing {

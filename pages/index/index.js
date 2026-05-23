@@ -1,3 +1,8 @@
+const TASK_STORAGE_KEY = 'todoTasks';
+const TASK_HISTORY_STORAGE_KEY = 'todoTaskHistory';
+const ANNOUNCEMENT_READ_STORAGE_KEY = 'announcementLastReadAt';
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+
 const PRIORITY_OPTIONS = [
   { label: '低', value: 'low' },
   { label: '中', value: 'medium' },
@@ -33,9 +38,28 @@ function formatDate(date) {
   return `${date.getFullYear()}-${padNumber(date.getMonth() + 1)}-${padNumber(date.getDate())}`;
 }
 
+function formatTime(date) {
+  return `${padNumber(date.getHours())}:${padNumber(date.getMinutes())}`;
+}
+
+function formatDateTime(date) {
+  return `${formatDate(date)} ${formatTime(date)}`;
+}
+
 function parseDateString(dateString) {
   const [year, month, day] = dateString.split('-').map(Number);
   return new Date(year, month - 1, day);
+}
+
+function parseTaskDateTime(dueDate, dueTime = '') {
+  const [year, month, day] = dueDate.split('-').map(Number);
+
+  if (!dueTime) {
+    return new Date(year, month - 1, day, 23, 59, 0, 0);
+  }
+
+  const [hours, minutes] = dueTime.split(':').map(Number);
+  return new Date(year, month - 1, day, hours || 0, minutes || 0, 0, 0);
 }
 
 function formatMonthDay(dateString) {
@@ -73,31 +97,74 @@ function getDaysUntil(dueDate) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const target = new Date(`${dueDate}T00:00:00`);
-  return Math.floor((target - today) / (24 * 60 * 60 * 1000));
+  return Math.floor((target - today) / ONE_DAY_MS);
+}
+
+function getDueDateTimeText(task) {
+  return task.dueTime
+    ? `${formatMonthDay(task.dueDate)} ${task.dueTime}`
+    : `${formatMonthDay(task.dueDate)} 全天`;
+}
+
+function getTimeDiffText(task) {
+  const targetTime = parseTaskDateTime(task.dueDate, task.dueTime);
+  const diff = targetTime.getTime() - Date.now();
+
+  if (diff <= 0) {
+    return '已到期';
+  }
+
+  if (!task.dueTime) {
+    const days = Math.ceil(diff / ONE_DAY_MS);
+    if (days <= 1) {
+      return '今天截止';
+    }
+    return `${days}天后截止`;
+  }
+
+  const totalMinutes = Math.floor(diff / (60 * 1000));
+  const days = Math.floor(totalMinutes / (24 * 60));
+  const hours = Math.floor((totalMinutes % (24 * 60)) / 60);
+  const minutes = totalMinutes % 60;
+
+  if (days > 0) {
+    return `${days}天${hours}小时后截止`;
+  }
+
+  if (hours > 0) {
+    return `${hours}小时${minutes}分钟后截止`;
+  }
+
+  return `${Math.max(minutes, 1)}分钟后截止`;
 }
 
 function getTaskTone(task) {
-  const daysUntil = getDaysUntil(task.dueDate);
+  const dueAt = parseTaskDateTime(task.dueDate, task.dueTime);
+  const diff = dueAt.getTime() - Date.now();
   const priorityScore = PRIORITY_ORDER[task.priority] || 1;
 
-  if (!task.completed && priorityScore === 3 && daysUntil <= 2) {
+  if (task.completed) {
+    return {
+      tone: 'done',
+      toneText: '已完成'
+    };
+  }
+
+  if (priorityScore === 3 && diff <= 2 * ONE_DAY_MS) {
     return {
       tone: 'critical',
       toneText: '红色 | 最急最重'
     };
   }
 
-  if (!task.completed && ((priorityScore === 3 && daysUntil <= 7) || (priorityScore === 2 && daysUntil <= 3) || daysUntil <= 1)) {
+  if (
+    (priorityScore === 3 && diff <= 7 * ONE_DAY_MS) ||
+    (priorityScore === 2 && diff <= 3 * ONE_DAY_MS) ||
+    diff <= ONE_DAY_MS
+  ) {
     return {
       tone: 'warning',
       toneText: '橙色 | 近期关注'
-    };
-  }
-
-  if (task.completed) {
-    return {
-      tone: 'done',
-      toneText: '已完成'
     };
   }
 
@@ -107,20 +174,48 @@ function getTaskTone(task) {
   };
 }
 
+function normalizeTask(task = {}) {
+  const dueDate = task.dueDate || formatDate(new Date());
+  const dueTime = task.dueTime || '';
+  const completed = Boolean(task.completed);
+  const completedAt = completed ? Number(task.completedAt || task.updatedAt || task.createdAt || Date.now()) : 0;
+
+  return {
+    id: task.id || `${Date.now()}`,
+    title: task.title || '',
+    detail: task.detail || '',
+    dueDate,
+    dueTime,
+    priority: task.priority || 'medium',
+    completed,
+    completedAt,
+    createdAt: Number(task.createdAt || Date.now())
+  };
+}
+
+function stripTask(task) {
+  const normalizedTask = normalizeTask(task);
+  return {
+    id: normalizedTask.id,
+    title: normalizedTask.title,
+    detail: normalizedTask.detail,
+    dueDate: normalizedTask.dueDate,
+    dueTime: normalizedTask.dueTime,
+    priority: normalizedTask.priority,
+    completed: normalizedTask.completed,
+    completedAt: normalizedTask.completedAt,
+    createdAt: normalizedTask.createdAt
+  };
+}
+
 function decorateTask(task) {
+  const completed = Boolean(task.completed);
   const daysUntil = getDaysUntil(task.dueDate);
   const { tone, toneText } = getTaskTone(task);
-  const completed = Boolean(task.completed);
-
-  let deadlineText = '今天截止';
-  if (daysUntil > 0) {
-    deadlineText = `${daysUntil} 天后截止`;
-  } else if (daysUntil < 0) {
-    deadlineText = `已逾期 ${Math.abs(daysUntil)} 天`;
-  }
+  let deadlineText = getTimeDiffText(task);
 
   if (completed) {
-    deadlineText = '已完成';
+    deadlineText = task.completedAt ? `完成于 ${formatDateTime(new Date(task.completedAt))}` : '已完成';
   }
 
   return {
@@ -131,19 +226,9 @@ function decorateTask(task) {
     toneText,
     daysUntil,
     deadlineText,
-    shortDate: formatMonthDay(task.dueDate)
-  };
-}
-
-function stripTask(task) {
-  return {
-    id: task.id,
-    title: task.title,
-    detail: task.detail || '',
-    dueDate: task.dueDate,
-    priority: task.priority,
-    completed: Boolean(task.completed),
-    createdAt: task.createdAt || Date.now()
+    shortDate: formatMonthDay(task.dueDate),
+    dueDateTimeText: getDueDateTimeText(task),
+    timeDisplayText: task.dueTime || '全天'
   };
 }
 
@@ -154,20 +239,19 @@ function sortTasks(tasks, mode = 'date') {
     }
 
     if (mode === 'priority') {
-      const priorityCompare = PRIORITY_ORDER[b.priority] - PRIORITY_ORDER[a.priority];
+      const priorityCompare = (PRIORITY_ORDER[b.priority] || 1) - (PRIORITY_ORDER[a.priority] || 1);
       if (priorityCompare !== 0) {
         return priorityCompare;
       }
-
-      return a.dueDate.localeCompare(b.dueDate);
     }
 
-    const dateCompare = a.dueDate.localeCompare(b.dueDate);
-    if (dateCompare !== 0) {
-      return dateCompare;
+    const dueAtCompare =
+      parseTaskDateTime(a.dueDate, a.dueTime).getTime() - parseTaskDateTime(b.dueDate, b.dueTime).getTime();
+    if (dueAtCompare !== 0) {
+      return dueAtCompare;
     }
 
-    return PRIORITY_ORDER[b.priority] - PRIORITY_ORDER[a.priority];
+    return (b.createdAt || 0) - (a.createdAt || 0);
   });
 }
 
@@ -178,7 +262,7 @@ function buildSummary(tasks) {
     active: tasks.filter((task) => !task.completed).length,
     done: tasks.filter((task) => task.completed).length,
     dueToday: tasks.filter((task) => !task.completed && task.dueDate === today).length,
-    overdue: tasks.filter((task) => !task.completed && task.dueDate < today).length
+    overdue: tasks.filter((task) => !task.completed && parseTaskDateTime(task.dueDate, task.dueTime).getTime() < Date.now()).length
   };
 }
 
@@ -202,12 +286,36 @@ function buildCalendarCell({ key, day, isCurrentMonth, isToday, isSelected, date
   };
 }
 
+function formatAnnouncementTime(timestamp) {
+  if (!timestamp) {
+    return '';
+  }
+
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}-${padNumber(date.getMonth() + 1)}-${padNumber(date.getDate())}`;
+}
+
+function mapAnnouncement(item = {}) {
+  const priorityTextMap = {
+    top: '置顶公告',
+    important: '重要公告',
+    normal: '最新公告'
+  };
+
+  return {
+    ...item,
+    publishText: formatAnnouncementTime(item.publishedAt),
+    priorityText: priorityTextMap[item.priority] || '最新公告'
+  };
+}
+
 Page({
   data: {
     form: {
       title: '',
       detail: '',
       dueDate: '',
+      dueTime: '',
       priority: 'medium'
     },
     minDate: formatDate(new Date()),
@@ -218,6 +326,7 @@ Page({
     tasks: [],
     rawTasks: [],
     visibleTasks: [],
+    historyCount: 0,
     calendarDays: [],
     selectedDateTasks: [],
     summary: {
@@ -237,49 +346,161 @@ Page({
     currentPeriodLabel: '',
     selectedDate: formatDate(new Date()),
     selectedDateLabel: formatMonthDay(formatDate(new Date())),
-    showTaskForm: false
+    showTaskForm: false,
+    activeHomeSection: 'overview',
+    cloudReady: false,
+    announcementLoading: false,
+    announcementError: '',
+    latestAnnouncement: null,
+    hasUnreadAnnouncement: false
   },
 
   onLoad() {
     const now = new Date();
     const today = formatDate(now);
+    const app = getApp();
+    const cloudReady = Boolean(app && app.globalData && app.globalData.cloudAvailable);
+
     this.setData(
       {
         currentYear: now.getFullYear(),
         currentMonth: now.getMonth() + 1,
         currentViewDate: today,
         calendarTitle: '月历视图',
-        currentPeriodLabel: `${now.getFullYear()}年${now.getMonth() + 1}月`
+        currentPeriodLabel: `${now.getFullYear()}年${now.getMonth() + 1}月`,
+        'form.dueDate': today,
+        cloudReady
       },
       () => {
         this.loadTasks();
+        this.loadAnnouncements();
       }
     );
   },
 
   onShow() {
     this.loadTasks();
+    this.loadAnnouncements();
+  },
+
+  async loadAnnouncements() {
+    if (!this.data.cloudReady) {
+      this.setData({
+        latestAnnouncement: null,
+        announcementError: '云环境未开启，公告暂不可用'
+      });
+      return;
+    }
+
+    this.setData({
+      announcementLoading: true,
+      announcementError: ''
+    });
+
+    try {
+      const result = await wx.cloud.callFunction({
+        name: 'announcement',
+        data: {
+          action: 'listPublished',
+          limit: 1
+        }
+      });
+
+      const announcements = ((result.result && result.result.announcements) || []).map(mapAnnouncement);
+      const latestAnnouncement = announcements[0] || null;
+      const lastReadAt = Number(wx.getStorageSync(ANNOUNCEMENT_READ_STORAGE_KEY) || 0);
+      this.setData({
+        latestAnnouncement,
+        hasUnreadAnnouncement: Boolean(latestAnnouncement && latestAnnouncement.publishedAt > lastReadAt),
+        announcementError: ''
+      });
+    } catch (error) {
+      console.warn('loadAnnouncements failed:', error);
+      this.setData({
+        latestAnnouncement: null,
+        hasUnreadAnnouncement: false,
+        announcementError: '公告读取失败，请确认公告云函数已部署'
+      });
+    } finally {
+      this.setData({
+        announcementLoading: false
+      });
+    }
   },
 
   loadTasks() {
-    const rawTasks = (wx.getStorageSync('todoTasks') || []).map(stripTask);
-    this.refreshView(rawTasks);
+    const rawTasks = wx.getStorageSync(TASK_STORAGE_KEY) || [];
+    const historyTasks = wx.getStorageSync(TASK_HISTORY_STORAGE_KEY) || [];
+    const { activeTasks, visibleCompletedTasks, archivedHistory } = this.cleanupCompletedTasks(rawTasks, historyTasks);
+
+    this.refreshView([...activeTasks, ...visibleCompletedTasks], archivedHistory);
   },
 
-  saveTasks(tasks) {
+  saveTasks(tasks, historyTasks = wx.getStorageSync(TASK_HISTORY_STORAGE_KEY) || []) {
     const normalizedTasks = tasks.map(stripTask);
-    wx.setStorageSync('todoTasks', normalizedTasks);
-    this.refreshView(normalizedTasks);
+    const normalizedHistory = historyTasks.map(stripTask);
+    wx.setStorageSync(TASK_STORAGE_KEY, normalizedTasks);
+    wx.setStorageSync(TASK_HISTORY_STORAGE_KEY, normalizedHistory);
+    this.refreshView(normalizedTasks, normalizedHistory);
   },
 
-  refreshView(rawTasks) {
-    const decoratedTasks = sortTasks(rawTasks, this.data.sortMode).map(decorateTask);
+  cleanupCompletedTasks(rawTasks = [], historyTasks = []) {
+    const now = Date.now();
+    const normalizedTasks = rawTasks.map(stripTask);
+    const normalizedHistory = historyTasks.map(stripTask);
+    const activeTasks = [];
+    const visibleCompletedTasks = [];
+    const archivedHistory = [...normalizedHistory];
+    const historyIds = new Set(archivedHistory.map((task) => task.id));
+
+    normalizedTasks.forEach((task) => {
+      if (!task.completed) {
+        activeTasks.push(task);
+        return;
+      }
+
+      const completedAt = Number(task.completedAt || now);
+      const archivedTask = {
+        ...task,
+        completedAt
+      };
+
+      if (!historyIds.has(task.id)) {
+        archivedHistory.push(archivedTask);
+        historyIds.add(task.id);
+      }
+
+      if (now - completedAt < ONE_DAY_MS) {
+        visibleCompletedTasks.push(archivedTask);
+      }
+    });
+
+    if (
+      normalizedTasks.length !== activeTasks.length + visibleCompletedTasks.length ||
+      normalizedHistory.length !== archivedHistory.length
+    ) {
+      wx.setStorageSync(TASK_STORAGE_KEY, [...activeTasks, ...visibleCompletedTasks]);
+      wx.setStorageSync(TASK_HISTORY_STORAGE_KEY, archivedHistory);
+    }
+
+    return {
+      activeTasks,
+      visibleCompletedTasks,
+      archivedHistory
+    };
+  },
+
+  refreshView(rawTasks, historyTasks = []) {
+    const normalizedRawTasks = rawTasks.map(stripTask);
+    const decoratedTasks = sortTasks(normalizedRawTasks, this.data.sortMode).map(decorateTask);
     const visibleTasks = this.getVisibleTasks(decoratedTasks, this.data.filterMode);
     const summary = buildSummary(decoratedTasks);
+
     this.setData({
-      rawTasks,
+      rawTasks: normalizedRawTasks,
       tasks: decoratedTasks,
       visibleTasks,
+      historyCount: historyTasks.length,
       summary,
       selectedDateLabel: formatMonthDay(this.data.selectedDate)
     });
@@ -310,7 +531,7 @@ Page({
       return;
     }
 
-    this.setData({ sortMode: mode }, () => this.refreshView(this.data.rawTasks));
+    this.setData({ sortMode: mode }, () => this.refreshView(this.data.rawTasks, wx.getStorageSync(TASK_HISTORY_STORAGE_KEY) || []));
   },
 
   handleFilterModeChange(event) {
@@ -331,11 +552,26 @@ Page({
       return;
     }
 
+    this.setData(
+      {
+        calendarView: view,
+        calendarTitle: view === 'week' ? '周视图' : '月历视图',
+        currentViewDate: this.data.selectedDate
+      },
+      () => this.buildCalendar()
+    );
+  },
+
+  handleHomeSectionChange(event) {
+    const { section } = event.currentTarget.dataset;
+
+    if (!section || section === this.data.activeHomeSection) {
+      return;
+    }
+
     this.setData({
-      calendarView: view,
-      calendarTitle: view === 'week' ? '周视图' : '月历视图',
-      currentViewDate: this.data.selectedDate
-    }, () => this.buildCalendar());
+      activeHomeSection: section
+    });
   },
 
   toggleTaskForm() {
@@ -353,6 +589,18 @@ Page({
   handleDateChange(event) {
     this.setData({
       'form.dueDate': event.detail.value
+    });
+  },
+
+  handleTimeChange(event) {
+    this.setData({
+      'form.dueTime': event.detail.value
+    });
+  },
+
+  clearTimeSelection() {
+    this.setData({
+      'form.dueTime': ''
     });
   },
 
@@ -385,13 +633,21 @@ Page({
 
   toggleTaskDone(event) {
     const { id } = event.currentTarget.dataset;
-    const tasks = this.data.rawTasks.map((task) => (
-      task.id === id
-        ? { ...task, completed: !task.completed }
-        : task
-    ));
+    const now = Date.now();
+    const tasks = this.data.rawTasks.map((task) => {
+      if (task.id !== id) {
+        return task;
+      }
 
-    this.saveTasks(tasks);
+      const completed = !task.completed;
+      return {
+        ...task,
+        completed,
+        completedAt: completed ? now : 0
+      };
+    });
+
+    this.saveTasks(tasks, wx.getStorageSync(TASK_HISTORY_STORAGE_KEY) || []);
     wx.showToast({
       title: '状态已更新',
       icon: 'success'
@@ -399,7 +655,7 @@ Page({
   },
 
   handleAddTask() {
-    const { title, detail, dueDate, priority } = this.data.form;
+    const { title, detail, dueDate, dueTime, priority } = this.data.form;
 
     if (!title.trim()) {
       wx.showToast({
@@ -422,8 +678,10 @@ Page({
       title: title.trim(),
       detail: detail.trim(),
       dueDate,
+      dueTime,
       priority,
       completed: false,
+      completedAt: 0,
       createdAt: Date.now()
     };
 
@@ -439,7 +697,8 @@ Page({
       form: {
         title: '',
         detail: '',
-        dueDate: '',
+        dueDate: formatDate(new Date()),
+        dueTime: '',
         priority: 'medium'
       }
     });
@@ -463,12 +722,32 @@ Page({
         }
 
         const tasks = this.data.rawTasks.filter((task) => task.id !== id);
-        this.saveTasks(tasks);
+        const historyTasks = (wx.getStorageSync(TASK_HISTORY_STORAGE_KEY) || []).filter((task) => task.id !== id);
+        this.saveTasks(tasks, historyTasks);
         wx.showToast({
           title: '已删除',
           icon: 'success'
         });
       }
+    });
+  },
+
+  goToTaskHistoryPage() {
+    wx.navigateTo({
+      url: '/pages/task-history/task-history'
+    });
+  },
+
+  goToAnnouncementPage() {
+    if (this.data.latestAnnouncement && this.data.latestAnnouncement.publishedAt) {
+      wx.setStorageSync(ANNOUNCEMENT_READ_STORAGE_KEY, this.data.latestAnnouncement.publishedAt);
+      this.setData({
+        hasUnreadAnnouncement: false
+      });
+    }
+
+    wx.navigateTo({
+      url: '/pages/announcements/announcements'
     });
   },
 
@@ -510,11 +789,14 @@ Page({
   goPrevMonth() {
     if (this.data.calendarView === 'week') {
       const currentViewDate = shiftDate(this.data.currentViewDate, -7);
-      this.setData({
-        currentViewDate,
-        currentYear: Number(currentViewDate.slice(0, 4)),
-        currentMonth: Number(currentViewDate.slice(5, 7))
-      }, () => this.buildCalendar());
+      this.setData(
+        {
+          currentViewDate,
+          currentYear: Number(currentViewDate.slice(0, 4)),
+          currentMonth: Number(currentViewDate.slice(5, 7))
+        },
+        () => this.buildCalendar()
+      );
       return;
     }
 
@@ -525,21 +807,27 @@ Page({
       currentYear -= 1;
     }
 
-    this.setData({
-      currentYear,
-      currentMonth,
-      currentViewDate: `${currentYear}-${padNumber(currentMonth)}-01`
-    }, () => this.buildCalendar());
+    this.setData(
+      {
+        currentYear,
+        currentMonth,
+        currentViewDate: `${currentYear}-${padNumber(currentMonth)}-01`
+      },
+      () => this.buildCalendar()
+    );
   },
 
   goNextMonth() {
     if (this.data.calendarView === 'week') {
       const currentViewDate = shiftDate(this.data.currentViewDate, 7);
-      this.setData({
-        currentViewDate,
-        currentYear: Number(currentViewDate.slice(0, 4)),
-        currentMonth: Number(currentViewDate.slice(5, 7))
-      }, () => this.buildCalendar());
+      this.setData(
+        {
+          currentViewDate,
+          currentYear: Number(currentViewDate.slice(0, 4)),
+          currentMonth: Number(currentViewDate.slice(5, 7))
+        },
+        () => this.buildCalendar()
+      );
       return;
     }
 
@@ -550,11 +838,14 @@ Page({
       currentYear += 1;
     }
 
-    this.setData({
-      currentYear,
-      currentMonth,
-      currentViewDate: `${currentYear}-${padNumber(currentMonth)}-01`
-    }, () => this.buildCalendar());
+    this.setData(
+      {
+        currentYear,
+        currentMonth,
+        currentViewDate: `${currentYear}-${padNumber(currentMonth)}-01`
+      },
+      () => this.buildCalendar()
+    );
   },
 
   buildCalendar() {
