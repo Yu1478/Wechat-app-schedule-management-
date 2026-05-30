@@ -1,0 +1,361 @@
+<view class="page">
+  <view class="course-shell">
+    <view class="course-head">
+      <view class="course-head-copy">
+        <text class="course-kicker">COURSE WEEK</text>
+        <text class="course-title">课表</text>
+        <text class="course-subtitle">{{currentWeekLabel}}</text>
+      </view>
+      <view class="course-head-actions">
+        <view class="week-switch" data-delta="-1" bindtap="changeWeek">上一周</view>
+        <view class="week-switch" data-delta="1" bindtap="changeWeek">下一周</view>
+        <button class="course-import-btn" bindtap="toggleImportPanel">导入</button>
+        <button class="course-add-btn" bindtap="toggleCourseForm">添加</button>
+      </view>
+    </view>
+
+    <view class="term-setting">
+      <text class="term-setting-label">第一周开始日期</text>
+      <picker mode="date" value="{{termStartDate}}" bindchange="handleTermStartDateChange">
+        <view class="term-setting-value">{{termStartDate}}</view>
+      </picker>
+      <text class="term-setting-tip">周次会以这个日期所在周的周一作为第一周开始来计算。</text>
+    </view>
+
+    <view wx:if="{{showImportPanel}}" class="course-drawer">
+      <view class="drawer-head">
+        <text class="drawer-title">导入课程</text>
+        <text class="drawer-tip">可以直接选择课表文件，或粘贴教务系统导出的文本，先解析预览，再确认写入当前课表。</text>
+      </view>
+
+      <view class="import-file-box">
+        <button class="detail-action detail-action-secondary import-file-btn" bindtap="handleChooseImportFile">选择文件导入</button>
+        <text class="import-file-tip">支持 txt / csv / tsv / json，也兼容部分 html 表格；开启云开发后还能解析 xls / xlsx / pdf / docx。</text>
+        <text wx:if="{{importFileName}}" class="import-file-name">已选择：{{importFileName}}</text>
+      </view>
+
+      <view class="field">
+        <text class="field-label">原始课程内容</text>
+        <textarea
+          class="detail-input import-textarea"
+          placeholder="示例&#10;课程名: 高等数学&#10;星期: 周一&#10;时间: 08:00-10:00&#10;周次: 1-16周&#10;地点: A-302&#10;教师: 张老师"
+          value="{{importText}}"
+          maxlength="-1"
+          auto-height
+          bindinput="handleImportTextInput"
+        ></textarea>
+      </view>
+
+      <view class="import-actions">
+        <button class="detail-action detail-action-secondary" bindtap="clearImportDraft">清空</button>
+        <button class="detail-action" bindtap="handleParseImport">解析预览</button>
+      </view>
+
+      <view wx:if="{{importPreviewSuccesses.length || importPreviewFailures.length}}" class="import-preview">
+        <view class="subject-panel-head">
+          <text class="subject-panel-title">导入预览</text>
+          <text class="subject-panel-tip">成功 {{importPreviewSuccesses.length}} / 失败 {{importPreviewFailures.length}}</text>
+        </view>
+
+        <view wx:if="{{importPreviewSuccesses.length}}" class="import-section">
+          <text class="import-section-title">可导入课程，可修改后再导入</text>
+          <block wx:for="{{importPreviewSuccesses}}" wx:key="index">
+            <view class="import-edit-card">
+              <view class="import-edit-head">
+                <text class="import-edit-title">第 {{index + 1}} 条</text>
+                <text class="import-edit-remove" data-index="{{index}}" bindtap="handleRemoveImportPreviewItem">移除</text>
+              </view>
+
+              <view class="field">
+                <text class="field-label">课程名</text>
+                <input class="text-input" data-index="{{index}}" value="{{item.course.name}}" maxlength="30" bindinput="handleImportPreviewNameInput" />
+              </view>
+
+              <view class="time-row">
+                <view class="field time-field">
+                  <text class="field-label">星期</text>
+                  <picker mode="selector" range="{{importWeekdayOptions}}" value="{{item.course.weekdayIndex}}" data-index="{{index}}" bindchange="handleImportPreviewWeekdayChange">
+                    <view class="picker-input">{{importWeekdayOptions[item.course.weekdayIndex]}}</view>
+                  </picker>
+                </view>
+                <view class="field time-field">
+                  <text class="field-label">周类型</text>
+                  <picker mode="selector" range="{{importWeekTypeOptions}}" value="{{item.course.weekTypeIndex}}" data-index="{{index}}" bindchange="handleImportPreviewWeekTypeChange">
+                    <view class="picker-input">{{importWeekTypeOptions[item.course.weekTypeIndex]}}</view>
+                  </picker>
+                </view>
+              </view>
+
+              <view class="time-row">
+                <view class="field time-field">
+                  <text class="field-label">开始时间</text>
+                  <picker mode="selector" range="{{startHourOptions}}" value="{{item.course.startHourIndex}}" data-index="{{index}}" bindchange="handleImportPreviewStartHourChange">
+                    <view class="picker-input">{{startHourOptions[item.course.startHourIndex]}}</view>
+                  </picker>
+                </view>
+                <view class="field time-field">
+                  <text class="field-label">结束时间</text>
+                  <picker mode="selector" range="{{endHourOptions}}" value="{{item.course.endHourIndex}}" data-index="{{index}}" bindchange="handleImportPreviewEndHourChange">
+                    <view class="picker-input">{{endHourOptions[item.course.endHourIndex]}}</view>
+                  </picker>
+                </view>
+              </view>
+
+              <view class="time-row">
+                <view class="field time-field">
+                  <text class="field-label">起始周</text>
+                  <picker mode="selector" range="{{weekOptions}}" range-key="label" value="{{item.course.startWeekIndex}}" data-index="{{index}}" bindchange="handleImportPreviewStartWeekChange">
+                    <view class="picker-input">{{weekOptions[item.course.startWeekIndex].label}}</view>
+                  </picker>
+                </view>
+                <view class="field time-field">
+                  <text class="field-label">结束周</text>
+                  <picker mode="selector" range="{{weekOptions}}" range-key="label" value="{{item.course.endWeekIndex}}" data-index="{{index}}" bindchange="handleImportPreviewEndWeekChange">
+                    <view class="picker-input">{{weekOptions[item.course.endWeekIndex].label}}</view>
+                  </picker>
+                </view>
+              </view>
+
+              <view class="field">
+                <text class="field-label">地点</text>
+                <input class="text-input" data-index="{{index}}" value="{{item.course.location}}" maxlength="40" bindinput="handleImportPreviewLocationInput" />
+              </view>
+
+              <view class="field">
+                <text class="field-label">教师</text>
+                <input class="text-input" data-index="{{index}}" value="{{item.course.teacher}}" maxlength="20" bindinput="handleImportPreviewTeacherInput" />
+              </view>
+
+              <view class="field field-no-margin">
+                <text class="field-label">备注</text>
+                <textarea class="detail-input import-note-input" data-index="{{index}}" value="{{item.course.notes}}" maxlength="120" auto-height bindinput="handleImportPreviewNotesInput"></textarea>
+              </view>
+
+              <view class="import-edit-summary">
+                <text class="session-chip-line">{{item.course.weekdayLabel}} · {{item.course.timeText}}</text>
+                <text class="session-chip-line">{{item.course.weekText}} · {{item.course.location || '地点待补充'}} · {{item.course.teacher || '教师待补充'}}</text>
+              </view>
+            </view>
+          </block>
+        </view>
+
+        <view wx:if="{{importPreviewFailures.length}}" class="import-section">
+          <text class="import-section-title import-section-title-warn">未识别内容</text>
+          <block wx:for="{{importPreviewFailures}}" wx:key="index">
+            <view class="import-failure-card">
+              <text class="import-failure-title">第 {{item.index}} 条 · {{item.errorText}}</text>
+              <text class="import-failure-raw">{{item.raw}}</text>
+            </view>
+          </block>
+        </view>
+
+        <button wx:if="{{importPreviewSuccesses.length}}" class="submit-button" bindtap="handleConfirmImport">确认导入</button>
+      </view>
+    </view>
+
+    <view wx:if="{{showCourseForm}}" class="course-drawer">
+      <view class="drawer-head">
+        <text class="drawer-title">{{editingCourseId ? '编辑课程安排' : '添加课程安排'}}</text>
+      </view>
+
+      <view class="field">
+        <text class="field-label">课程名称</text>
+        <input class="text-input" placeholder="例如：高等数学" value="{{form.name}}" maxlength="30" bindinput="handleNameInput" />
+      </view>
+
+      <view class="field">
+        <text class="field-label">上课星期</text>
+        <view class="weekday-row">
+          <block wx:for="{{weekdayOptions}}" wx:key="value">
+            <view class="weekday-pill {{item.selected ? 'weekday-pill-active' : ''}}" data-value="{{item.value}}" bindtap="handleWeekdayChange">{{item.label}}</view>
+          </block>
+        </view>
+      </view>
+
+      <view class="time-row">
+        <view class="field time-field">
+          <text class="field-label">开始时间</text>
+          <picker mode="selector" range="{{startHourOptions}}" value="{{form.startHourIndex}}" bindchange="handleStartHourChange">
+            <view class="picker-input">{{startHourOptions[form.startHourIndex]}}</view>
+          </picker>
+        </view>
+        <view class="field time-field">
+          <text class="field-label">结束时间</text>
+          <picker mode="selector" range="{{endHourOptions}}" value="{{form.endHourIndex}}" bindchange="handleEndHourChange">
+            <view class="picker-input">{{endHourOptions[form.endHourIndex]}}</view>
+          </picker>
+        </view>
+      </view>
+
+      <view class="time-row">
+        <view class="field time-field">
+          <text class="field-label">起始周</text>
+          <picker mode="selector" range="{{weekOptions}}" range-key="label" value="{{form.startWeekIndex}}" bindchange="handleStartWeekChange">
+            <view class="picker-input">{{weekOptions[form.startWeekIndex].label}}</view>
+          </picker>
+        </view>
+        <view class="field time-field">
+          <text class="field-label">结束周</text>
+          <picker mode="selector" range="{{weekOptions}}" range-key="label" value="{{form.endWeekIndex}}" bindchange="handleEndWeekChange">
+            <view class="picker-input">{{weekOptions[form.endWeekIndex].label}}</view>
+          </picker>
+        </view>
+      </view>
+
+      <view class="field">
+        <text class="field-label">地点</text>
+        <input class="text-input" placeholder="例如：教学楼 A-302" value="{{form.location}}" maxlength="40" bindinput="handleLocationInput" />
+      </view>
+
+      <view class="field">
+        <text class="field-label">教师</text>
+        <input class="text-input" placeholder="例如：张老师" value="{{form.teacher}}" maxlength="20" bindinput="handleTeacherInput" />
+      </view>
+
+      <view class="field">
+        <text class="field-label">备注</text>
+        <textarea class="detail-input" placeholder="例如：双周实验 / 其他说明" value="{{form.notes}}" maxlength="120" auto-height bindinput="handleNotesInput"></textarea>
+      </view>
+
+      <view class="other-setting-toggle" bindtap="toggleOtherSettings">
+        <text class="other-setting-toggle-text">其他设置</text>
+        <text class="other-setting-toggle-text">{{showOtherSettings ? '收起' : '展开'}}</text>
+      </view>
+
+      <view wx:if="{{showOtherSettings}}" class="other-setting-panel">
+        <view class="field">
+          <text class="field-label">上课周类型</text>
+          <view class="weekday-row">
+            <block wx:for="{{weekTypeOptions}}" wx:key="value">
+              <view class="weekday-pill {{item.selected ? 'weekday-pill-active' : ''}}" data-value="{{item.value}}" bindtap="handleWeekTypeChange">{{item.label}}</view>
+            </block>
+          </view>
+        </view>
+        <text class="other-setting-tip">如果某门课只在单周或双周上课，可以在这里设置。</text>
+      </view>
+
+      <button class="submit-button" bindtap="handleAddCourse">{{editingCourseId ? '保存修改' : '加入课表'}}</button>
+    </view>
+
+    <scroll-view class="timetable-scroll" scroll-x scroll-y enable-flex show-scrollbar="false">
+      <view class="timetable">
+        <view class="timetable-top">
+          <view class="time-rail-head"></view>
+          <block wx:for="{{weekColumns}}" wx:key="value">
+            <view class="day-head">
+              <text class="day-head-title">{{item.label}}</text>
+              <text class="day-head-date">{{item.dateText}}</text>
+            </view>
+          </block>
+        </view>
+
+        <view class="timetable-body">
+          <view class="time-rail">
+            <block wx:for="{{startHourOptions}}" wx:key="*this">
+              <view class="time-cell">{{item}}</view>
+            </block>
+          </view>
+
+          <block wx:for="{{weekColumns}}" wx:key="value">
+            <view class="day-column">
+              <block wx:for="{{item.sessions}}" wx:key="id">
+                <view
+                  class="course-block"
+                  data-course-id="{{item.id}}"
+                  bindtap="openSessionDetail"
+                  style="top: {{item.top}}rpx; height: {{item.height}}rpx;"
+                >
+                  <text class="course-block-subject">{{item.name}}</text>
+                  <text class="course-block-time">{{item.timeText}}</text>
+                  <text class="course-block-meta">{{item.weekText}}</text>
+                  <text class="course-block-meta">{{item.location || '地点待补充'}}</text>
+                  <text class="course-block-meta">{{item.teacher || '教师待补充'}}</text>
+                </view>
+              </block>
+            </view>
+          </block>
+        </view>
+      </view>
+    </scroll-view>
+
+    <view wx:if="{{activeSessionDetail}}" class="detail-modal-mask" bindtap="closeSessionDetail">
+      <view class="detail-modal" catchtap="noop">
+        <view class="detail-sheet-head">
+          <view>
+            <text class="detail-sheet-title">{{activeSessionDetail.name}}</text>
+            <text class="detail-sheet-subtitle">{{activeSessionDetail.weekdayLabel}} · {{activeSessionDetail.timeText}}</text>
+          </view>
+          <text class="detail-close" bindtap="closeSessionDetail">关闭</text>
+        </view>
+        <view class="detail-sheet-body">
+          <text class="detail-line">{{activeSessionDetail.weekText}}</text>
+          <text class="detail-line">{{activeSessionDetail.location}}</text>
+          <text class="detail-line">{{activeSessionDetail.teacher}}</text>
+          <text wx:if="{{activeSessionDetail.notes}}" class="detail-line">{{activeSessionDetail.notes}}</text>
+        </view>
+        <view class="detail-sheet-actions">
+          <button class="detail-action detail-action-secondary" bindtap="startEditSession">编辑</button>
+          <button class="detail-action" bindtap="handleDeleteSession">删除</button>
+        </view>
+      </view>
+    </view>
+
+    <view class="subject-panel">
+      <view class="subject-panel-head">
+        <text class="subject-panel-title">按科目分类</text>
+        <text class="subject-panel-tip">{{groupedCourses.length}} 个科目</text>
+      </view>
+
+      <view wx:if="{{groupedCourses.length === 0}}" class="empty-state">
+        <text class="empty-title">还没有课程安排</text>
+        <text class="empty-subtitle">先添加一门课，页面会按周次和日期自动排版。</text>
+      </view>
+
+      <view wx:if="{{groupedCourses.length > 0}}" class="subject-list">
+        <block wx:for="{{groupedCourses}}" wx:key="id">
+          <view class="subject-card">
+            <view class="subject-card-head">
+              <view>
+                <text class="subject-name">{{item.name}}</text>
+                <text class="subject-meta">{{item.location || '地点待补充'}} · {{item.teacher || '教师待补充'}}</text>
+              </view>
+              <text class="subject-count">{{item.sessionCount}} 次</text>
+            </view>
+
+            <view class="session-list">
+              <block wx:for="{{item.sessions}}" wx:key="id">
+                <view class="session-chip" data-course-id="{{item.id}}" bindtap="openSessionDetail">
+                  <text class="session-chip-line">{{item.weekdayLabel}} · {{item.timeText}}</text>
+                  <text class="session-chip-line">{{item.weekText}} · {{item.location || '地点待补充'}} · {{item.teacher || '教师待补充'}}</text>
+                </view>
+              </block>
+            </view>
+
+            <view class="subject-actions">
+              <text class="subject-delete" data-name="{{item.name}}" bindtap="handleDeleteSubject">删除科目</text>
+            </view>
+          </view>
+        </block>
+      </view>
+    </view>
+  </view>
+
+  <view class="bottom-dock">
+    <view class="bottom-option bottom-option-todo" bindtap="goToTodoPage">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">待办</text>
+    </view>
+    <view class="bottom-option bottom-option-active bottom-option-course" bindtap="goToCoursePage">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">课表</text>
+    </view>
+    <view class="bottom-option bottom-option-checkin" bindtap="goToCheckinPage">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">打卡</text>
+    </view>
+    <view class="bottom-option bottom-option-settings" bindtap="goToSettingsPage">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">设置</text>
+    </view>
+  </view>
+</view>

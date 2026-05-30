@@ -183,6 +183,10 @@
       <view class="bottom-option-accent"></view>
       <text class="bottom-option-title">待办</text>
     </view>
+    <view class="bottom-option bottom-option-course" bindtap="goToCoursePage">
+      <view class="bottom-option-accent"></view>
+      <text class="bottom-option-title">课表</text>
+    </view>
     <view class="bottom-option bottom-option-active bottom-option-checkin">
       <view class="bottom-option-accent"></view>
       <text class="bottom-option-title">打卡</text>

@@ -621,6 +621,12 @@ Page({
     });
   },
 
+  goToCoursePage() {
+    wx.redirectTo({
+      url: '/pages/course/course'
+    });
+  },
+
   goToCheckinPage() {
     wx.redirectTo({
       url: '/pages/checkin/checkin'

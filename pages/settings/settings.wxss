@@ -657,6 +657,10 @@
   background: #98a47f;
 }
 
+.bottom-option-course .bottom-option-accent {
+  background: #7d96b5;
+}
+
 .bottom-option-checkin .bottom-option-accent {
   background: #b69165;
 }

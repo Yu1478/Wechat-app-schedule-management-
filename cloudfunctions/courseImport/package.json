@@ -1,0 +1,12 @@
+{
+  "name": "course-import",
+  "version": "1.0.0",
+  "description": "Parse course schedule files for import",
+  "main": "index.js",
+  "dependencies": {
+    "mammoth": "^1.8.0",
+    "pdf-parse": "^1.1.1",
+    "wx-server-sdk": "latest",
+    "xlsx": "^0.18.5"
+  }
+}
